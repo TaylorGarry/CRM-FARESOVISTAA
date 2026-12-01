@@ -111,7 +111,19 @@ const Login: React.FC = () => {
       }
       await login(email, password);
     } catch (err: any) {
-      setError(err.message || 'Invalid username or password');
+      const status = err?.response?.status;
+      const serverMessage = err?.response?.data?.message;
+      if (status === 401) {
+        setError('Incorrect username or password');
+      } else if (status === 404) {
+        setError('Login service was not found. Please contact support.');
+      } else if (status >= 500) {
+        setError(serverMessage || 'The server could not sign you in. Please try again.');
+      } else if (!err?.response) {
+        setError('Could not connect to the server. Check your connection and try again.');
+      } else {
+        setError(serverMessage || 'Unable to sign in. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }

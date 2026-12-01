@@ -19,7 +19,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     // PHP: if(!empty($uname) or !empty($pass))
     if (!uname || !password) {
-      res.redirect('/login?stat=Invalid username or password');
+      res.status(401).json({ success: false, message: 'Incorrect username or password' });
       return;
     }
 
@@ -75,7 +75,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         });
         return;
       } else {
-        res.redirect('/login?stat=Invalid username or password');
+        res.status(401).json({ success: false, message: 'Incorrect username or password' });
         return;
       }
     }
@@ -139,13 +139,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       });
       return;
     } else {
-      res.redirect('/login?stat=Invalid username or password');
+      res.status(401).json({ success: false, message: 'Incorrect username or password' });
       return;
     }
 
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ success: false, message: 'Login failed' });
+    res.status(500).json({ success: false, message: 'Unable to sign in right now. Please try again.' });
   }
 };
 
