@@ -60,6 +60,30 @@ const initialForm = {
 
 type FormState = typeof initialForm;
 
+interface SectionProps {
+  icon: React.ReactNode;
+  title: string;
+  right?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+const Section: React.FC<SectionProps> = ({ icon, title, right, children }) => (
+  <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm mb-5">
+    <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+    <div className="p-4 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+          {icon}
+        </span>
+        <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">{title}</h2>
+        {right && <div className="ml-auto">{right}</div>}
+      </div>
+      <div className="border-t border-dashed border-slate-300 mb-5" />
+      {children}
+    </div>
+  </div>
+);
+
 const BookingForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -260,29 +284,6 @@ const BookingForm: React.FC = () => {
     'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
     'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed';
   const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
-
-  /* Section shell with gradient accent + icon */
-  const Section: React.FC<{
-    icon: React.ReactNode;
-    title: string;
-    right?: React.ReactNode;
-    children: React.ReactNode;
-  }> = ({ icon, title, right, children }) => (
-    <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm mb-5">
-      <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
-            {icon}
-          </span>
-          <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">{title}</h2>
-          {right && <div className="ml-auto">{right}</div>}
-        </div>
-        <div className="border-t border-dashed border-slate-300 mb-5" />
-        {children}
-      </div>
-    </div>
-  );
 
   if (loading) {
     return (

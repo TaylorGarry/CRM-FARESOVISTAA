@@ -77,6 +77,15 @@ const inputCls =
   'hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-colors';
 const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
 
+const IconInput: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
+  <div className="relative">
+    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10 text-slate-400">
+      {icon}
+    </div>
+    {children}
+  </div>
+);
+
 const CreateUser: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -345,16 +354,6 @@ const CreateUser: React.FC = () => {
   const currentUsers = filteredUsers.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
-
-  /* Reusable icon-badge field wrapper */
-  const IconInput: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
-    <div className="relative">
-      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10 text-slate-400">
-        {icon}
-      </div>
-      {children}
-    </div>
-  );
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
