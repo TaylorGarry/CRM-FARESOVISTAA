@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.ts';
 import { isAdminUser } from '../utils/permissions';
 
@@ -11,7 +11,6 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [now, setNow] = useState(new Date());
 
@@ -21,7 +20,6 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
   }, []);
 
   const name = user?.user_name || (user?.isAdmin ? 'Admin' : user?.user_login || 'User');
-  const page = location.pathname.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'dashboard';
 
   return (
     <header className="fixed left-0 right-0 top-0 z-50 h-16 bg-white border-b border-slate-200 shadow-sm">

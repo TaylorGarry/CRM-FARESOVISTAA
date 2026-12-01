@@ -3,7 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { isAdminUser, loadUserPermission, normalizePath } from '../utils/permissions';
 
-interface SidebarProps { isOpen: boolean; }
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void; // used to close on mobile after clicking a link
+}
 interface MenuItem { title: string; icon: React.ReactNode; path?: string; subItems?: { title: string; path: string }[]; }
 
 const icon = (path: string) => (
@@ -22,7 +25,7 @@ const menuItems: MenuItem[] = [
   { title: 'Attendance System', icon: icon('M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'), subItems: [{ title: 'Attendance Logs', path: '/attendance/logs' }, { title: 'Summary', path: '/attendance/summary' }] },
 ];
 
-const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
+const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({ 'User Access Manager': true });
   const [visibleMenuItems, setVisibleMenuItems] = useState<MenuItem[]>(menuItems);
@@ -55,123 +58,139 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen }) => {
     setHovered(title);
   };
 
-  /* shared classes */
   const navItemBase =
     'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-semibold transition-all ' +
     'text-slate-600 hover:text-sky-700 hover:bg-sky-50';
   const navItemActive = 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-sm hover:from-sky-600 hover:to-blue-600 hover:text-white';
 
   return (
-    <aside
-      className={`fixed left-0 top-[64px] bottom-0 z-40 overflow-y-auto bg-white border-r border-slate-200
-                  ${isOpen ? 'w-[236px]' : 'w-[72px]'}`}
-    >
-      <div className="px-3 py-5">
-        <p className={`px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 ${!isOpen ? 'sr-only' : ''}`}>
-          Workspace
-        </p>
+    <>
+      {/* Mobile backdrop — only shows when open on small screens */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 top-16 z-30 bg-slate-900/40 md:hidden"
+          onClick={onClose}
+        />
+      )}
 
-        <nav className="space-y-1">
-          {visibleMenuItems.map(item => {
-            const nested = Boolean(item.subItems?.length);
-            const expanded = Boolean(openMenus[item.title]);
+      <aside
+        className={`
+          fixed left-0 top-16 bottom-0 z-40 overflow-y-auto bg-white border-r border-slate-200
+          transition-transform duration-300 ease-in-out
+          w-[236px]
+          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+          md:translate-x-0 md:transition-[width] md:top-[64px]
+          ${isOpen ? 'md:w-[236px]' : 'md:w-[72px]'}
+        `}
+      >
+        <div className="px-3 py-5">
+          <p className={`px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 ${!isOpen ? 'sr-only' : ''}`}>
+            Workspace
+          </p>
 
-            return (
-              <div
-                key={item.title}
-                className="relative"
-                onMouseEnter={e => !isOpen && show(item.title, e.currentTarget.getBoundingClientRect().top)}
-                onMouseLeave={() => !isOpen && hide()}
-              >
-                {nested ? (
-                  <button
-                    className={`${navItemBase} w-full ${expanded ? 'text-sky-700 bg-sky-50' : ''}`}
-                    onClick={() => setOpenMenus(old => ({ ...old, [item.title]: !old[item.title] }))}
-                    title={!isOpen ? item.title : undefined}
-                  >
-                    <span className="shrink-0 text-slate-400 group-hover:text-sky-600 transition-colors">
-                      {item.icon}
-                    </span>
-                    {isOpen && (
-                      <>
-                        <span className="truncate text-left">{item.title}</span>
-                        <svg
-                          className={`ml-auto size-3.5 shrink-0 text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
-                          fill="none" stroke="currentColor" viewBox="0 0 24 24"
+          <nav className="space-y-1">
+            {visibleMenuItems.map(item => {
+              const nested = Boolean(item.subItems?.length);
+              const expanded = Boolean(openMenus[item.title]);
+
+              return (
+                <div
+                  key={item.title}
+                  className="relative"
+                  onMouseEnter={e => !isOpen && show(item.title, e.currentTarget.getBoundingClientRect().top)}
+                  onMouseLeave={() => !isOpen && hide()}
+                >
+                  {nested ? (
+                    <button
+                      className={`${navItemBase} w-full ${expanded ? 'text-sky-700 bg-sky-50' : ''}`}
+                      onClick={() => setOpenMenus(old => ({ ...old, [item.title]: !old[item.title] }))}
+                      title={!isOpen ? item.title : undefined}
+                    >
+                      <span className="shrink-0 text-slate-400 group-hover:text-sky-600 transition-colors">
+                        {item.icon}
+                      </span>
+                      {isOpen && (
+                        <>
+                          <span className="truncate text-left">{item.title}</span>
+                          <svg
+                            className={`ml-auto size-3.5 shrink-0 text-slate-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                          >
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 9l6 6 6-6" />
+                          </svg>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <NavLink
+                      to={item.path || '#'}
+                      onClick={onClose}
+                      title={!isOpen ? item.title : undefined}
+                      className={({ isActive }) => `${navItemBase} ${isActive ? navItemActive : ''} ${!isOpen ? 'justify-center' : ''}`}
+                    >
+                      <span className={`shrink-0 transition-colors ${!isOpen ? '' : 'text-slate-400 group-hover:text-sky-600'}`}>
+                        {item.icon}
+                      </span>
+                      {isOpen && <span className="truncate">{item.title}</span>}
+                    </NavLink>
+                  )}
+
+                  {nested && expanded && isOpen && (
+                    <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
+                      {item.subItems?.map(sub => (
+                        <NavLink
+                          key={sub.path}
+                          to={sub.path}
+                          onClick={onClose}
+                          className={({ isActive }) =>
+                            `block rounded-md px-3 py-2 text-[12px] font-medium transition-colors ${
+                              isActive
+                                ? 'text-sky-700 bg-sky-50 font-semibold'
+                                : 'text-slate-500 hover:text-sky-700 hover:bg-slate-50'
+                            }`
+                          }
                         >
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 9l6 6 6-6" />
-                        </svg>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <NavLink
-                    to={item.path || '#'}
-                    title={!isOpen ? item.title : undefined}
-                    className={({ isActive }) => `${navItemBase} ${isActive ? navItemActive : ''} ${!isOpen ? 'justify-center' : ''}`}
-                  >
-                    <span className={`shrink-0 transition-colors ${!isOpen ? '' : 'text-slate-400 group-hover:text-sky-600'}`}>
-                      {item.icon}
-                    </span>
-                    {isOpen && <span className="truncate">{item.title}</span>}
-                  </NavLink>
-                )}
+                          {sub.title}
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
 
-                {/* Inline nested submenu (expanded sidebar) */}
-                {nested && expanded && isOpen && (
-                  <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-slate-100 pl-3">
-                    {item.subItems?.map(sub => (
-                      <NavLink
-                        key={sub.path}
-                        to={sub.path}
-                        className={({ isActive }) =>
-                          `block rounded-md px-3 py-2 text-[12px] font-medium transition-colors ${
-                            isActive
-                              ? 'text-sky-700 bg-sky-50 font-semibold'
-                              : 'text-slate-500 hover:text-sky-700 hover:bg-slate-50'
-                          }`
-                        }
-                      >
-                        {sub.title}
-                      </NavLink>
-                    ))}
-                  </div>
-                )}
-
-                {/* Hover popover (collapsed sidebar) */}
-                {nested && !isOpen && hovered === item.title && (
-                  <div
-                    className="fixed left-[72px] z-50 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
-                    style={{ top: hoverTop }}
-                    onMouseEnter={() => show(item.title)}
-                    onMouseLeave={hide}
-                  >
-                    <p className="border-b border-slate-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      {item.title}
-                    </p>
-                    {item.subItems?.map(sub => (
-                      <NavLink
-                        key={sub.path}
-                        to={sub.path}
-                        className={({ isActive }) =>
-                          `block rounded-md px-3 py-2 text-[12px] font-medium transition-colors ${
-                            isActive
-                              ? 'text-sky-700 bg-sky-50 font-semibold'
-                              : 'text-slate-600 hover:text-sky-700 hover:bg-slate-50'
-                          }`
-                        }
-                      >
-                        {sub.title}
-                      </NavLink>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </nav>
-      </div>
-    </aside>
+                  {nested && !isOpen && hovered === item.title && (
+                    <div
+                      className="fixed left-[72px] z-50 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"
+                      style={{ top: hoverTop }}
+                      onMouseEnter={() => show(item.title)}
+                      onMouseLeave={hide}
+                    >
+                      <p className="border-b border-slate-100 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        {item.title}
+                      </p>
+                      {item.subItems?.map(sub => (
+                        <NavLink
+                          key={sub.path}
+                          to={sub.path}
+                          onClick={onClose}
+                          className={({ isActive }) =>
+                            `block rounded-md px-3 py-2 text-[12px] font-medium transition-colors ${
+                              isActive
+                                ? 'text-sky-700 bg-sky-50 font-semibold'
+                                : 'text-slate-600 hover:text-sky-700 hover:bg-slate-50'
+                            }`
+                          }
+                        >
+                          {sub.title}
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+      </aside>
+    </>
   );
 };
 
