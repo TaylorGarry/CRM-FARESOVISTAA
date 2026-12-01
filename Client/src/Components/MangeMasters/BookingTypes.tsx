@@ -13,6 +13,11 @@ interface FormData {
 
 const initialFormData: FormData = { call_type_name: '', call_type_status: 'Enabled' };
 
+const inputCls =
+  'w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
+  'hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-colors';
+const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
+
 export const BookingTypes: React.FC = () => {
   const [data, setData] = useState<BookingType[]>([]);
   const [loading, setLoading] = useState(true);
@@ -129,7 +134,7 @@ export const BookingTypes: React.FC = () => {
     {
       key: 'call_type_name',
       label: 'Booking Type Name',
-      render: (v: string) => <span className="font-medium text-slate-800">{v}</span>,
+      render: (v: string) => <span className="font-semibold text-slate-800">{v}</span>,
     },
     {
       key: 'add_by',
@@ -146,7 +151,11 @@ export const BookingTypes: React.FC = () => {
     {
       key: 'add_date',
       label: 'Add Date',
-      render: (v: string) => (v ? new Date(v).toLocaleDateString() : '-'),
+      render: (v: string) => (
+        <span className="text-slate-600 whitespace-nowrap">
+          {v ? new Date(v).toLocaleDateString() : '-'}
+        </span>
+      ),
     },
     {
       key: 'call_type_status',
@@ -165,7 +174,7 @@ export const BookingTypes: React.FC = () => {
     <>
       <button
         onClick={() => handleEdit(record)}
-        className="text-sky-600 hover:text-sky-800 transition"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sky-600 hover:bg-sky-50 hover:text-sky-700 active:scale-95 transition-all"
         title="Edit"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -174,7 +183,7 @@ export const BookingTypes: React.FC = () => {
       </button>
       <button
         onClick={() => openDeleteModal(record)}
-        className="text-red-600 hover:text-red-800 transition"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 active:scale-95 transition-all"
         title="Delete"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -185,37 +194,83 @@ export const BookingTypes: React.FC = () => {
   );
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Type of Booking</h1>
-        <button
-          onClick={() => { resetForm(); setShowForm(!showForm); }}
-          className="px-4 py-2 bg-sky-600 text-white text-sm font-medium rounded-lg hover:bg-sky-700 transition flex items-center gap-2"
-        >
-          {showForm ? '✕' : 'Add New'}
-        </button>
+    <div className="p-4 sm:p-6">
+
+      {/* ---------- Page header ---------- */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white p-4 sm:p-6 mb-5 shadow-md">
+        <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute right-10 top-16 w-24 h-24 rounded-full bg-white/10" />
+
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 border border-white/20 shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-bold leading-tight">Type of Booking</h1>
+              <p className="text-[12px] sm:text-sm text-white/80 mt-0.5">
+                Manage booking type master data
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-semibold">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300" />
+              {data.length} {data.length === 1 ? 'record' : 'records'}
+            </span>
+
+            <button
+              onClick={() => { resetForm(); setShowForm(!showForm); }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg
+                         bg-white text-sky-700 shadow-sm
+                         hover:bg-white/95 hover:shadow-md active:scale-[0.98] transition-all"
+            >
+              {showForm ? (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Close
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Add New
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
 
       {showForm && (
         <MasterForm title="Booking Type" onSubmit={handleSubmit} onCancel={resetForm} isSubmitting={isSubmitting} isEdit={!!editingId}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Booking Type Name *</label>
+              <label className={labelCls}>
+                Booking Type Name <span className="text-red-500">*</span>
+              </label>
               <input
                 type="text"
                 value={formData.call_type_name}
                 onChange={(e) => setFormData({ ...formData, call_type_name: e.target.value })}
-                className="w-full text-base px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className={inputCls}
                 required
                 placeholder="Enter booking type name"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Status</label>
+              <label className={labelCls}>Status</label>
               <select
                 value={formData.call_type_status}
                 onChange={(e) => setFormData({ ...formData, call_type_status: e.target.value as any })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className={inputCls}
               >
                 <option value="Enabled">Enabled</option>
                 <option value="Disabled">Disabled</option>
@@ -235,36 +290,45 @@ export const BookingTypes: React.FC = () => {
 
       {/* ===== Pagination ===== */}
       {!loading && data.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 px-4 py-3 bg-white border border-slate-200 rounded-lg mt-4">
-          <div className="text-[13px] text-slate-500">
-            Showing <span className="font-medium text-slate-700">{firstVisible}</span> to{' '}
-            <span className="font-medium text-slate-700">{lastVisible}</span> of{' '}
-            <span className="font-medium text-slate-700">{data.length}</span> records
+        <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="text-[12px] sm:text-[13px] text-slate-500">
+            Showing <span className="font-semibold text-slate-700">{firstVisible}</span> to{' '}
+            <span className="font-semibold text-slate-700">{lastVisible}</span> of{' '}
+            <span className="font-semibold text-slate-700">{data.length}</span> records
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Previous
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                </svg>
+                <span className="hidden sm:inline">Previous</span>
               </button>
-              <button
-                type="button"
-                className="min-w-[34px] h-8 px-3 rounded-md bg-sky-500 text-white text-[13px] font-semibold"
-              >
+
+              <span className="inline-flex items-center justify-center min-w-8 h-8 px-2.5 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 text-white text-[12px] font-bold mx-1">
                 {currentPage}
-              </button>
+              </span>
+
               <button
                 type="button"
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage === pageCount}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Next
+                <span className="hidden sm:inline">Next</span>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                </svg>
               </button>
             </div>
 
@@ -277,9 +341,9 @@ export const BookingTypes: React.FC = () => {
                     setPerPage(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="appearance-none pl-3 pr-8 py-1.5 text-[13px] text-slate-700 bg-white
-                             border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer
-                             focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="appearance-none pl-2.5 pr-7 py-1.5 text-[13px] text-slate-700 bg-white
+                             border border-slate-200 rounded-lg hover:bg-sky-50 hover:border-sky-300 cursor-pointer
+                             focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors"
                 >
                   {[10, 25, 50, 100].map((size) => (
                     <option key={size} value={size}>{size}</option>
@@ -297,27 +361,42 @@ export const BookingTypes: React.FC = () => {
       {/* ===== Delete Confirmation Modal ===== */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4"
           onClick={closeDeleteModal}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6"
+            className="w-full max-w-md bg-white rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-slate-800 mb-2">
-              Delete Booking Type
-            </h3>
-            <p className="text-sm text-slate-500 mb-6">
-              Are you sure you want to delete this booking type?
-            </p>
+            <div className="relative overflow-hidden bg-gradient-to-br from-red-500 via-red-600 to-rose-700 text-white p-4 sm:p-5">
+              <div className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10" />
+              <div className="relative flex items-start gap-3">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white/15 border border-white/25 shrink-0">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M12 9v2m0 4h.01M4.293 15.293A1 1 0 014 14.586V6a2 2 0 012-2h12a2 2 0 012 2v8.586a1 1 0 01-.293.707l-6 6a1 1 0 01-1.414 0l-6-6z" />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold leading-tight">Delete Booking Type</h3>
+                  <p className="text-[12px] text-white/80 mt-0.5">This action cannot be undone</p>
+                </div>
+              </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="p-4 sm:p-5">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Are you sure you want to delete{' '}
+                <span className="font-semibold text-slate-800">{deleteTarget.call_type_name}</span>?
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/70">
               <button
                 type="button"
                 onClick={closeDeleteModal}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium
-                           hover:bg-slate-50 transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2 rounded-lg border border-slate-300 text-slate-700 bg-white text-sm font-semibold hover:bg-slate-50 active:scale-[0.98] transition-all disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -325,10 +404,21 @@ export const BookingTypes: React.FC = () => {
                 type="button"
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold
-                           hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold
+                           hover:bg-red-700 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isDeleting ? 'Deleting...' : 'Confirm'}
+                {isDeleting ? (
+                  <>
+                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Deleting...
+                  </>
+                ) : (
+                  'Confirm'
+                )}
               </button>
             </div>
           </div>

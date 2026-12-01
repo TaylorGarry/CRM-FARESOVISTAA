@@ -3,9 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { bookingApi, type CcaData } from '../../services/bookingApi';
 
-const fieldClass = 'w-full h-10 px-3 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500';
-const sectionClass = 'bg-white border border-slate-200 rounded-lg p-5';
-
 const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
   const navigate = useNavigate();
@@ -90,25 +87,661 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
     try { setSubmitting(true); await bookingApi.submitPublicCca(token, body); setData((previous) => previous ? { ...previous, cca: { ...previous.cca, status: 'DONE' } } : previous); setSubmitted(true); setCardNumber(''); setCvv(''); setDocuments([]); toast.success('CCA submitted successfully'); } catch (error: any) { const message = error?.response?.data?.message || 'Failed to submit CCA. Please try again.'; setSubmitError(message); toast.error(message); } finally { setSubmitting(false); }
   };
 
-  if (loading) return <div className="p-6 text-sm text-slate-500">Loading CCA...</div>;
-  if (!data) return <div className="p-6 text-sm text-slate-500">CCA unavailable.</div>;
+  const fieldClass =
+    'w-full h-10 px-3 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
+    'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
+    'read-only:bg-slate-50 read-only:text-slate-500';
+  const textareaClass =
+    'w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
+    'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors resize-y ' +
+    'read-only:bg-slate-50 read-only:text-slate-500';
+  const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1';
+
+  /* Themed section wrapper */
+  const Section: React.FC<{
+    icon: React.ReactNode;
+    title: string;
+    children: React.ReactNode;
+  }> = ({ icon, title, children }) => (
+    <section className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+      <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+      <div className="p-4 sm:p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+            {icon}
+          </span>
+          <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">{title}</h2>
+        </div>
+        <div className="border-t border-dashed border-slate-300 mb-4" />
+        {children}
+      </div>
+    </section>
+  );
+
+  if (loading) {
+    return (
+      <div className="max-w-5xl mx-auto p-4 sm:p-6">
+        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+          <div className="p-10 flex items-center justify-center gap-3 text-sm text-slate-500">
+            <svg className="w-5 h-5 animate-spin text-sky-600" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            </svg>
+            Loading CCA...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="max-w-5xl mx-auto p-4 sm:p-6">
+        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+          <div className="p-10 flex items-center justify-center gap-3 text-sm text-slate-500">
+            <svg className="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 9v2m0 4h.01M4.293 15.293A1 1 0 014 14.586V6a2 2 0 012-2h12a2 2 0 012 2v8.586a1 1 0 01-.293.707l-6 6a1 1 0 01-1.414 0l-6-6z" />
+            </svg>
+            CCA unavailable.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const { booking, cca, content } = data;
   const readOnly = cca.status === 'DONE';
 
-  return <div className="max-w-5xl mx-auto p-6 space-y-5 font-normal tracking-normal">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-sky-600">{publicMode ? 'Customer Secure Form' : 'Booking CCA'}</p><h1 className="text-2xl font-bold text-slate-800">Credit Card Authorization Form</h1></div>{!publicMode && <button type="button" onClick={() => navigate(-1)} className="px-4 py-2 text-sm font-medium border border-slate-300 rounded-md text-slate-700 hover:bg-slate-50">Back</button>}</div>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-4">Credit Card Information</h2><div className="grid gap-4 md:grid-cols-2"><div><label className="block text-xs font-normal text-slate-600 mb-1">Passenger&apos;s Name</label><div className="space-y-2">{passengerNames.map((name, index) => <input key={`passenger-${index}`} value={name} readOnly={readOnly} onChange={(event) => setPassengerNames((previous) => previous.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} className={fieldClass} />)}</div><span className="text-xs text-slate-400">Add More</span></div><div><label className="block text-xs font-normal text-slate-600 mb-1">Airline PNR</label><input value={airlinePnr} readOnly={readOnly} onChange={(event) => setAirlinePnr(event.target.value)} className={fieldClass} /></div><label className="text-xs font-normal text-slate-600">Customer Email:<input type="email" value={customerEmail} readOnly={readOnly || publicMode} onChange={(event) => setCustomerEmail(event.target.value)} className={`${fieldClass} mt-1`} /></label></div></section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-4">Booking Detail&apos;s</h2><div className="grid gap-3 text-sm text-slate-600 md:grid-cols-3"><p><span className="font-medium text-slate-800">PNR:</span> {booking.pnr}</p><p><span className="font-medium text-slate-800">Route:</span> {booking.from} to {booking.destination}</p><p><span className="font-medium text-slate-800">Fare:</span> {booking.currency} {Number(booking.total_amount || 0).toFixed(2)}</p></div>{booking.itinerary_html ? <div className="prose prose-sm max-w-none mt-4 border-t border-slate-100 pt-4" dangerouslySetInnerHTML={{ __html: booking.itinerary_html }} /> : <p className="mt-4 text-sm text-slate-400">No itinerary available.</p>}</section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-4">Card Type</h2><div className="flex flex-wrap gap-4">{['Master Card', 'VISA', 'Discover', 'AMEX', 'Other'].map((type) => <label key={type} className="inline-flex items-center gap-2 text-sm text-slate-700"><input type="radio" name="card_type" value={type} checked={form.card_type === type} disabled={readOnly} onChange={(event) => setField('card_type', event.target.value)} />{type}</label>)}</div></section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-4">Card Information</h2><div className="grid gap-4 md:grid-cols-2"><label className="text-xs font-normal text-slate-600">Cardholder Name (as shown on card):<input value={form.cardholder_name} readOnly={readOnly} onChange={(event) => setField('cardholder_name', event.target.value)} className={`${fieldClass} mt-1 font-normal`} /></label><label className="text-xs font-normal text-slate-600">Card Number:<input value={publicMode ? cardNumber : (cca.card_last4 ? `•••• •••• •••• ${cca.card_last4}` : '')} readOnly={!publicMode || readOnly} onChange={(event) => setCardNumber(event.target.value)} className={`${fieldClass} mt-1 font-normal ${!publicMode ? 'bg-slate-50' : ''}`} autoComplete="off" placeholder={!publicMode ? 'Completed by customer' : ''} /></label><label className="text-xs font-normal text-slate-600">CVV Number:<input type="password" value={publicMode ? cvv : ''} readOnly={!publicMode || readOnly} onChange={(event) => setCvv(event.target.value)} className={`${fieldClass} mt-1 font-normal ${!publicMode ? 'bg-slate-50' : ''}`} autoComplete="off" placeholder={!publicMode ? 'Entered securely by customer' : ''} /><span className="block mt-1 text-[11px] font-normal text-slate-400">CVV is never stored or preloaded.</span></label><label className="text-xs font-normal text-slate-600">Expiration Date (MM/YY):<div className="flex gap-2 mt-1"><input placeholder="MM" value={form.expiration_month} readOnly={readOnly} onChange={(event) => setField('expiration_month', event.target.value)} className={`${fieldClass} font-normal`} /><input placeholder="YY" value={form.expiration_year} readOnly={readOnly} onChange={(event) => setField('expiration_year', event.target.value)} className={`${fieldClass} font-normal`} /></div></label><label className="text-xs font-normal text-slate-600">Contact No:<input value={form.contact_no} readOnly={readOnly} onChange={(event) => setField('contact_no', event.target.value)} className={`${fieldClass} mt-1 font-normal`} /></label></div></section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-3">Billing Information</h2><label className="text-xs font-normal text-slate-600">Address:<textarea value={form.billing_address} readOnly={readOnly} onChange={(event) => setField('billing_address', event.target.value)} className={`${fieldClass} h-20 mt-1 py-2 font-normal`} /></label><p className="text-sm leading-6 text-slate-600 mt-4 font-normal">{content.billing}</p><label className="block text-xs font-normal text-slate-600 mt-4">Remarks<textarea value={form.remarks} readOnly={readOnly} onChange={(event) => setField('remarks', event.target.value)} className={`${fieldClass} h-20 mt-1 py-2 font-normal`} /></label></section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-3">Supporting Document Notice</h2><p className="text-sm leading-6 text-slate-600">{content.supporting}</p>{publicMode && !readOnly && <div className="mt-4 rounded-md border border-dashed border-slate-300 bg-slate-50 p-4"><label className="block text-sm font-medium text-slate-700">Choose supporting files<input type="file" multiple accept="image/*,.pdf" onChange={selectDocuments} className="mt-2 block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-sky-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-sky-700" /></label><p className="mt-2 text-xs text-slate-500">PDF or image files, up to 5 documents and 8 MB per file.</p>{documents.length > 0 && <div className="mt-4 space-y-2">{documents.map((file, index) => <div key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2"><div className="min-w-0"><p className="truncate text-sm font-medium text-slate-700">{file.name}</p><p className="text-xs text-slate-400">{formatFileSize(file.size)}</p></div><button type="button" onClick={() => removeDocument(index)} className="shrink-0 text-xs font-medium text-red-600 hover:text-red-800">Remove</button></div>)}</div>}</div>}{cca.supporting_documents && cca.supporting_documents.length > 0 && <div className="mt-4 space-y-2"><p className="text-xs font-medium text-slate-500">Submitted documents</p>{cca.supporting_documents.map((document) => <a key={document.url} href={document.url} target="_blank" rel="noreferrer" className="block text-sm text-sky-700 hover:text-sky-900">{document.name}</a>)}</div>}</section>
-    <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-3">Terms &amp; Conditions</h2><div className="space-y-4 text-sm leading-6 text-slate-600">{content.terms.map((item) => <p key={item}>{item}</p>)}<h3 className="font-semibold text-slate-800">Travelers Name</h3><p>{content.travelerTerms}</p><h3 className="font-semibold text-slate-800">Fare Policy</h3><p className="whitespace-pre-line">{content.farePolicy}</p><h3 className="font-semibold text-slate-800">Payment Policy</h3><ol className="list-decimal pl-5">{content.paymentPolicy.map((item) => <li key={item}>{item}</li>)}</ol><h3 className="font-semibold text-slate-800">Credit Card Declines</h3><p>{content.creditDeclines}</p><h3 className="font-semibold text-slate-800">Cancellations and Exchanges</h3><p className="whitespace-pre-line">{content.cancellations}</p><p>{content.finalText}</p></div></section>
-    {(publicMode || cca.signature_data) && <section className={sectionClass}><h2 className="text-sm font-semibold text-slate-800 mb-3">Signature</h2>{readOnly ? (cca.signature_data ? <img src={cca.signature_data} alt="Customer signature" className="max-w-xs border border-slate-200" /> : <p className="text-sm text-slate-500">CCA submitted successfully.</p>) : <><canvas ref={canvasRef} width={700} height={180} onPointerDown={startDrawing} onPointerMove={draw} onPointerUp={stopDrawing} onPointerLeave={stopDrawing} className="w-full max-w-2xl h-44 border border-slate-300 rounded-md touch-none bg-white" /><button type="button" onClick={clearSignature} className="mt-2 text-sm text-sky-700 hover:text-sky-900">Clear signature</button></>}</section>}
-    {submitted && <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">CCA submitted successfully. This secure link can no longer be used.</div>}
-    {submitError && !submitted && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{submitError}</div>}
-    <div className="flex flex-wrap items-center justify-end gap-3">{!publicMode && cca.status !== 'DONE' && <button type="button" onClick={send} disabled={submitting} className="px-5 py-2.5 text-sm font-semibold text-white bg-sky-600 rounded-md hover:bg-sky-700 disabled:opacity-50">{submitting ? 'Sending...' : 'Send Now'}</button>}{publicMode && !readOnly && <button type="button" onClick={submit} disabled={submitting || submitted} className="px-5 py-2.5 text-sm font-semibold text-white bg-sky-600 rounded-md hover:bg-sky-700 disabled:opacity-50">{submitting ? 'Submitting...' : submitted ? 'Submitted' : 'Submit CCA'}</button>}</div>
-  </div>;
+  return (
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 font-normal tracking-normal">
+
+      {/* ---------- Page header ---------- */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white p-4 sm:p-6 shadow-md">
+        <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute right-10 top-16 w-24 h-24 rounded-full bg-white/10" />
+
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 border border-white/20 shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-white/80">
+                {publicMode ? 'Customer Secure Form' : 'Booking CCA'}
+              </p>
+              <h1 className="text-lg sm:text-2xl font-bold leading-tight">
+                Credit Card Authorization Form
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-[12px] sm:text-sm text-white/85">
+                  PNR: <span className="font-mono font-semibold text-white">{booking.pnr || '-'}</span>
+                </p>
+                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                  cca.status === 'DONE'
+                    ? 'border-emerald-300/40 bg-emerald-400/20 text-white'
+                    : cca.status === 'SENT'
+                      ? 'border-amber-300/40 bg-amber-400/20 text-white'
+                      : 'border-white/25 bg-white/15 text-white'
+                }`}>
+                  <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+                    cca.status === 'DONE' ? 'bg-emerald-300' : cca.status === 'SENT' ? 'bg-amber-300' : 'bg-white/70'
+                  }`} />
+                  {cca.status}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {!publicMode && (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg
+                         bg-white/15 border border-white/25 text-white hover:bg-white/25 active:scale-[0.98] transition-all"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5}
+                  d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Back
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ---------- Credit Card Information ---------- */}
+      <Section
+        title="Credit Card Information"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelCls}>Passenger&apos;s Name</label>
+            <div className="space-y-2">
+              {passengerNames.map((name, index) => (
+                <input
+                  key={`passenger-${index}`}
+                  value={name}
+                  readOnly={readOnly}
+                  onChange={(event) =>
+                    setPassengerNames((previous) =>
+                      previous.map((item, itemIndex) => (itemIndex === index ? event.target.value : item))
+                    )
+                  }
+                  className={fieldClass}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] text-slate-400 mt-1 inline-block">Add More</span>
+          </div>
+          <div>
+            <label className={labelCls}>Airline PNR</label>
+            <input
+              value={airlinePnr}
+              readOnly={readOnly}
+              onChange={(event) => setAirlinePnr(event.target.value)}
+              className={`${fieldClass} font-mono`}
+            />
+            <label className={`${labelCls} mt-4`}>Customer Email</label>
+            <input
+              type="email"
+              value={customerEmail}
+              readOnly={readOnly || publicMode}
+              onChange={(event) => setCustomerEmail(event.target.value)}
+              className={fieldClass}
+            />
+          </div>
+        </div>
+      </Section>
+
+      {/* ---------- Booking details ---------- */}
+      <Section
+        title="Booking Details"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+          </svg>
+        }
+      >
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+          <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-0.5">PNR</p>
+            <p className="text-[13px] font-mono font-semibold text-slate-800">{booking.pnr || '-'}</p>
+          </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-0.5">Route</p>
+            <p className="text-[13px] font-medium text-slate-800 break-words">
+              {booking.from} → {booking.destination}
+            </p>
+          </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-0.5">Fare</p>
+            <p className="text-[13px] font-semibold text-slate-800">
+              {booking.currency} {Number(booking.total_amount || 0).toFixed(2)}
+            </p>
+          </div>
+        </div>
+
+        {booking.itinerary_html ? (
+          <div className="prose prose-sm max-w-none mt-4 border-t border-slate-100 pt-4 text-slate-700 break-words overflow-x-auto"
+               dangerouslySetInnerHTML={{ __html: booking.itinerary_html }} />
+        ) : (
+          <p className="mt-4 text-sm text-slate-400">No itinerary available.</p>
+        )}
+      </Section>
+
+      {/* ---------- Card Type ---------- */}
+      <Section
+        title="Card Type"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        }
+      >
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
+          {['Master Card', 'VISA', 'Discover', 'AMEX', 'Other'].map((type) => {
+            const checked = form.card_type === type;
+            return (
+              <label
+                key={type}
+                className={`inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg border text-[12px] sm:text-[13px] font-semibold transition-all ${
+                  checked
+                    ? 'bg-sky-50 border-sky-300 text-sky-700 shadow-sm'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300 hover:text-sky-700'
+                } ${readOnly ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`}
+              >
+                <input
+                  type="radio"
+                  name="card_type"
+                  value={type}
+                  checked={checked}
+                  disabled={readOnly}
+                  onChange={(event) => setField('card_type', event.target.value)}
+                  className="accent-sky-600"
+                />
+                {type}
+              </label>
+            );
+          })}
+        </div>
+      </Section>
+
+      {/* ---------- Card Information ---------- */}
+      <Section
+        title="Card Information"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelCls}>Cardholder Name (as shown on card)</label>
+            <input
+              value={form.cardholder_name}
+              readOnly={readOnly}
+              onChange={(event) => setField('cardholder_name', event.target.value)}
+              className={fieldClass}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Card Number</label>
+            <input
+              value={publicMode ? cardNumber : (cca.card_last4 ? `•••• •••• •••• ${cca.card_last4}` : '')}
+              readOnly={!publicMode || readOnly}
+              onChange={(event) => setCardNumber(event.target.value)}
+              className={`${fieldClass} font-mono ${!publicMode ? 'bg-slate-50' : ''}`}
+              autoComplete="off"
+              placeholder={!publicMode ? 'Completed by customer' : ''}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>CVV Number</label>
+            <input
+              type="password"
+              value={publicMode ? cvv : ''}
+              readOnly={!publicMode || readOnly}
+              onChange={(event) => setCvv(event.target.value)}
+              className={`${fieldClass} ${!publicMode ? 'bg-slate-50' : ''}`}
+              autoComplete="off"
+              placeholder={!publicMode ? 'Entered securely by customer' : ''}
+            />
+            <span className="block mt-1 text-[11px] font-normal text-slate-400">CVV is never stored or preloaded.</span>
+          </div>
+          <div>
+            <label className={labelCls}>Expiration Date (MM/YY)</label>
+            <div className="flex gap-2">
+              <input
+                placeholder="MM"
+                value={form.expiration_month}
+                readOnly={readOnly}
+                onChange={(event) => setField('expiration_month', event.target.value)}
+                className={`${fieldClass} font-mono`}
+              />
+              <input
+                placeholder="YY"
+                value={form.expiration_year}
+                readOnly={readOnly}
+                onChange={(event) => setField('expiration_year', event.target.value)}
+                className={`${fieldClass} font-mono`}
+              />
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelCls}>Contact No</label>
+            <input
+              value={form.contact_no}
+              readOnly={readOnly}
+              onChange={(event) => setField('contact_no', event.target.value)}
+              className={fieldClass}
+            />
+          </div>
+        </div>
+      </Section>
+
+      {/* ---------- Billing Information ---------- */}
+      <Section
+        title="Billing Information"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className={labelCls}>Address</label>
+            <textarea
+              value={form.billing_address}
+              readOnly={readOnly}
+              onChange={(event) => setField('billing_address', event.target.value)}
+              rows={3}
+              className={textareaClass}
+            />
+          </div>
+          <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <p className="text-[13px] leading-6 text-slate-600">{content.billing}</p>
+          </div>
+          <div>
+            <label className={labelCls}>Remarks</label>
+            <textarea
+              value={form.remarks}
+              readOnly={readOnly}
+              onChange={(event) => setField('remarks', event.target.value)}
+              rows={3}
+              className={textareaClass}
+            />
+          </div>
+        </div>
+      </Section>
+
+      {/* ---------- Supporting Documents ---------- */}
+      <Section
+        title="Supporting Document Notice"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        }
+      >
+        <p className="text-sm leading-6 text-slate-600">{content.supporting}</p>
+
+        {publicMode && !readOnly && (
+          <div className="mt-4 rounded-xl border-2 border-dashed border-sky-300 bg-sky-50/50 p-4">
+            <label className="flex flex-col items-center justify-center gap-2 cursor-pointer text-center">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white text-sky-600 border border-sky-200">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </span>
+              <span className="text-sm font-semibold text-slate-700">Choose supporting files</span>
+              <span className="text-[12px] text-slate-500">PDF or image files, up to 5 documents and 8 MB per file.</span>
+              <input
+                type="file"
+                multiple
+                accept="image/*,.pdf"
+                onChange={selectDocuments}
+                className="sr-only"
+              />
+            </label>
+
+            {documents.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {documents.map((file, index) => (
+                  <div
+                    key={`${file.name}-${file.lastModified}-${index}`}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <svg className="w-4 h-4 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-700">{file.name}</p>
+                        <p className="text-xs text-slate-400">{formatFileSize(file.size)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeDocument(index)}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-lg
+                                 bg-red-50 text-red-600 hover:bg-red-100 active:scale-[0.98] transition-all"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {cca.supporting_documents && cca.supporting_documents.length > 0 && (
+          <div className="mt-4">
+            <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-2">Submitted documents</p>
+            <div className="space-y-2">
+              {cca.supporting_documents.map((document) => (
+                <a
+                  key={document.url}
+                  href={document.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-sky-700 hover:bg-sky-50 hover:border-sky-300 transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <svg className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                        d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span className="truncate">{document.name}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-slate-400 group-hover:text-sky-600">Open</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+      </Section>
+
+      {/* ---------- Terms & Conditions ---------- */}
+      <Section
+        title="Terms & Conditions"
+        icon={
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        }
+      >
+        <div className="space-y-4 text-sm leading-6 text-slate-600">
+          {content.terms.map((item) => <p key={item}>{item}</p>)}
+
+          <div>
+            <h3 className="font-semibold text-slate-800 mb-1">Travelers Name</h3>
+            <p>{content.travelerTerms}</p>
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-slate-800 mb-1">Fare Policy</h3>
+            <p className="whitespace-pre-line">{content.farePolicy}</p>
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-slate-800 mb-1">Payment Policy</h3>
+            <ol className="list-decimal pl-5 space-y-1">
+              {content.paymentPolicy.map((item) => <li key={item}>{item}</li>)}
+            </ol>
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-slate-800 mb-1">Credit Card Declines</h3>
+            <p>{content.creditDeclines}</p>
+          </div>
+
+          <div>
+            <h3 className="font-semibold text-slate-800 mb-1">Cancellations and Exchanges</h3>
+            <p className="whitespace-pre-line">{content.cancellations}</p>
+          </div>
+
+          <p>{content.finalText}</p>
+        </div>
+      </Section>
+
+      {/* ---------- Signature ---------- */}
+      {(publicMode || cca.signature_data) && (
+        <Section
+          title="Signature"
+          icon={
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          }
+        >
+          {readOnly ? (
+            cca.signature_data ? (
+              <div className="inline-block rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <img src={cca.signature_data} alt="Customer signature" className="max-w-full sm:max-w-xs h-auto rounded" />
+              </div>
+            ) : (
+              <p className="text-sm text-slate-500">CCA submitted successfully.</p>
+            )
+          ) : (
+            <div>
+              <div className="relative">
+                <canvas
+                  ref={canvasRef}
+                  width={700}
+                  height={180}
+                  onPointerDown={startDrawing}
+                  onPointerMove={draw}
+                  onPointerUp={stopDrawing}
+                  onPointerLeave={stopDrawing}
+                  className="w-full max-w-2xl h-44 border-2 border-dashed border-sky-300 rounded-xl touch-none bg-sky-50/30"
+                />
+                {!signed && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1.5 text-slate-400 text-[13px] font-medium">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                      </svg>
+                      Sign here
+                    </span>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={clearSignature}
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-lg
+                           border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 hover:border-sky-300 hover:text-sky-700
+                           active:scale-[0.98] transition-all"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Clear signature
+              </button>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {/* ---------- Status / error banners ---------- */}
+      {submitted && (
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <svg className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <p className="text-sm font-medium text-emerald-800 leading-relaxed">
+            CCA submitted successfully. This secure link can no longer be used.
+          </p>
+        </div>
+      )}
+
+      {submitError && !submitted && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+          <svg className="w-5 h-5 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M12 9v2m0 4h.01M4.293 15.293A1 1 0 014 14.586V6a2 2 0 012-2h12a2 2 0 012 2v8.586a1 1 0 01-.293.707l-6 6a1 1 0 01-1.414 0l-6-6z" />
+          </svg>
+          <p className="text-sm font-medium text-red-700 leading-relaxed">{submitError}</p>
+        </div>
+      )}
+
+      {/* ---------- Actions ---------- */}
+      <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pb-4">
+        {!publicMode && cca.status !== 'DONE' && (
+          <button
+            type="button"
+            onClick={send}
+            disabled={submitting}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5
+                       bg-gradient-to-r from-sky-600 to-blue-600 text-white text-sm font-semibold
+                       rounded-lg shadow-sm hover:from-sky-700 hover:to-blue-700 hover:shadow-md
+                       active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? (
+              <>
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Sending...
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                Send Now
+              </>
+            )}
+          </button>
+        )}
+
+        {publicMode && !readOnly && (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={submitting || submitted}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5
+                       bg-gradient-to-r from-sky-600 to-blue-600 text-white text-sm font-semibold
+                       rounded-lg shadow-sm hover:from-sky-700 hover:to-blue-700 hover:shadow-md
+                       active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? (
+              <>
+                <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Submitting...
+              </>
+            ) : submitted ? (
+              'Submitted'
+            ) : (
+              <>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                Submit CCA
+              </>
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 };
 
 export default CcaPage;

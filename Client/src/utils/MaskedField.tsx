@@ -23,8 +23,8 @@ const MaskedField: React.FC<MaskedFieldProps> = ({
     : masked ?? (raw ? '•'.repeat(Math.min(raw.length, 16)) : placeholder);
 
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <span className="font-mono text-slate-700">
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+      <span className="font-mono text-slate-700 tracking-wide select-all">
         {displayed}
       </span>
       {raw && (
@@ -32,16 +32,15 @@ const MaskedField: React.FC<MaskedFieldProps> = ({
           type="button"
           onClick={() => setRevealed((r) => !r)}
           title={revealed ? 'Hide' : 'Show'}
-          className="text-slate-400 hover:text-slate-700 transition"
+          aria-label={revealed ? 'Hide value' : 'Show value'}
+          aria-pressed={revealed}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-md
+                     text-slate-400 hover:text-sky-700 hover:bg-sky-50
+                     active:scale-95 transition-all"
         >
           {revealed ? (
             // eye-off icon
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -51,12 +50,7 @@ const MaskedField: React.FC<MaskedFieldProps> = ({
             </svg>
           ) : (
             // eye icon
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -78,7 +72,6 @@ const MaskedField: React.FC<MaskedFieldProps> = ({
 };
 
 export default MaskedField;
-
 
 export const maskCardNumber = (cardNumber?: string): string => {
   const digits = String(cardNumber || '').replace(/\D/g, '');

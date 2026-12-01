@@ -62,19 +62,25 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
       title={title}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className="px-2 py-1 text-[12px] rounded border border-slate-200 bg-white text-slate-600
-                 hover:bg-slate-100 transition min-w-[28px]"
+      className="inline-flex items-center justify-center px-2 h-8 min-w-8 text-[12px] font-semibold rounded-md
+                 border border-slate-200 bg-white text-slate-600
+                 hover:bg-sky-50 hover:text-sky-700 hover:border-sky-300
+                 active:scale-[0.97] transition-all"
     >
       {children}
     </button>
   );
 
-  const Divider = () => <span className="w-px h-5 bg-slate-200 mx-1" />;
+  const Divider = () => <span className="w-px h-5 bg-slate-200 mx-0.5 shrink-0" />;
+
+  const selectCls =
+    'px-2 h-8 text-[12px] rounded-md border border-slate-200 bg-white text-slate-600 font-medium ' +
+    'hover:border-sky-300 hover:text-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors';
 
   return (
-    <div className="border border-slate-300 rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-sky-500">
+    <div className="border border-slate-300 rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-sky-500 focus-within:border-sky-500 transition-shadow">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-50 border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-50/80 border-b border-slate-200">
         <ToolBtn title="Undo" onClick={() => exec('undo')}>↶</ToolBtn>
         <ToolBtn title="Redo" onClick={() => exec('redo')}>↷</ToolBtn>
         <Divider />
@@ -104,7 +110,7 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
 
         <select
           onChange={(e) => exec('formatBlock', e.target.value)}
-          className="px-2 py-1 text-[12px] rounded border border-slate-200 bg-white text-slate-600"
+          className={selectCls}
           defaultValue=""
         >
           <option value="" disabled>Format</option>
@@ -117,7 +123,7 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
 
         <select
           onChange={(e) => exec('fontName', e.target.value)}
-          className="px-2 py-1 text-[12px] rounded border border-slate-200 bg-white text-slate-600"
+          className={selectCls}
           defaultValue=""
         >
           <option value="" disabled>Font</option>
@@ -129,7 +135,7 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
 
         <select
           onChange={(e) => exec('fontSize', e.target.value)}
-          className="px-2 py-1 text-[12px] rounded border border-slate-200 bg-white text-slate-600"
+          className={selectCls}
           defaultValue=""
         >
           <option value="" disabled>Size</option>
@@ -142,7 +148,7 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
         <Divider />
 
         {/* Quick-insert variables */}
-        <span className="text-[11px] text-slate-500 mr-1">Insert:</span>
+        <span className="text-[11px] text-slate-500 font-medium mx-1 shrink-0">Insert:</span>
         <ToolBtn title="Insert [PNR]" onClick={() => insertText('[PNR]')}>PNR</ToolBtn>
         <ToolBtn title="Insert [PAX]" onClick={() => insertText('[PAX]')}>PAX</ToolBtn>
         <ToolBtn title="Insert [STATUS]" onClick={() => insertText('[STATUS]')}>STATUS</ToolBtn>
@@ -168,6 +174,11 @@ const RichEditor: React.FC<RichEditorProps> = ({ value, onChange }) => {
 /* ============================================================
    Main Component
    ============================================================ */
+const inputCls =
+  'w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
+  'hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-colors';
+const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
+
 export const EmailTemplates: React.FC = () => {
   const [data, setData] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -287,13 +298,13 @@ export const EmailTemplates: React.FC = () => {
     {
       key: 'tamplate_name',
       label: 'Template Name',
-      render: (v: string) => <span className="font-medium text-slate-800">{v}</span>,
+      render: (v: string) => <span className="font-semibold text-slate-800">{v}</span>,
     },
     {
       key: 'Template_Type',
       label: 'Type',
       render: (v: string) => (
-        <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded-full text-xs">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-100">
           {v || '-'}
         </span>
       ),
@@ -318,7 +329,11 @@ export const EmailTemplates: React.FC = () => {
     {
       key: 'add_date',
       label: 'Add Date',
-      render: (v: string) => (v ? new Date(v).toLocaleDateString() : '-'),
+      render: (v: string) => (
+        <span className="text-slate-600 whitespace-nowrap">
+          {v ? new Date(v).toLocaleDateString() : '-'}
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -337,7 +352,7 @@ export const EmailTemplates: React.FC = () => {
     <>
       <button
         onClick={() => handleEdit(r)}
-        className="text-sky-600 hover:text-sky-800 transition"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sky-600 hover:bg-sky-50 hover:text-sky-700 active:scale-95 transition-all"
         title="Edit"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -346,7 +361,7 @@ export const EmailTemplates: React.FC = () => {
       </button>
       <button
         onClick={() => openDeleteModal(r)}
-        className="text-red-600 hover:text-red-800 transition"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-red-600 hover:bg-red-50 hover:text-red-700 active:scale-95 transition-all"
         title="Delete"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -357,129 +372,204 @@ export const EmailTemplates: React.FC = () => {
   );
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Email Template</h1>
-        <button
-          onClick={() => { resetForm(); setShowForm(!showForm); }}
-          className="px-4 py-2 bg-sky-600 text-white text-sm font-medium rounded-lg hover:bg-sky-700 transition"
-        >
-          {showForm ? '✕ Cancel' : '+ Add New'}
-        </button>
+    <div className="p-4 sm:p-6">
+
+      {/* ---------- Page header ---------- */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white p-4 sm:p-6 mb-5 shadow-md">
+        <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute right-10 top-16 w-24 h-24 rounded-full bg-white/10" />
+
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 border border-white/20 shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-bold leading-tight">Email Template</h1>
+              <p className="text-[12px] sm:text-sm text-white/80 mt-0.5">
+                Manage reusable email templates
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-semibold">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300" />
+              {data.length} {data.length === 1 ? 'record' : 'records'}
+            </span>
+
+            <button
+              onClick={() => { resetForm(); setShowForm(!showForm); }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold rounded-lg
+                         bg-white text-sky-700 shadow-sm
+                         hover:bg-white/95 hover:shadow-md active:scale-[0.98] transition-all"
+            >
+              {showForm ? (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Cancel
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+                  </svg>
+                  Add New
+                </>
+              )}
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* ===== Form ===== */}
       {showForm && (
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mb-6">
-          <h3 className="text-lg font-semibold text-slate-800 mb-5">
-            {editingId ? 'Edit Email Template' : 'Add New Email Template'}
-          </h3>
+        <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm mb-5">
+          <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-
-            {/* Row 1: Email Subject | Template Name */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Email Subject *
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.email_sub}
-                  onChange={(e) => setFormData({ ...formData, email_sub: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  placeholder="Enter Email Subject"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Template Name *
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={formData.tamplate_name}
-                  onChange={(e) => setFormData({ ...formData, tamplate_name: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  placeholder="Enter Template Name"
-                />
-              </div>
+          <div className="p-4 sm:p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </span>
+              <h3 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
+                {editingId ? 'Edit Email Template' : 'Add New Email Template'}
+              </h3>
             </div>
 
-            {/* Row 2: Email Body (rich editor) */}
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Email Body *
-              </label>
-              <RichEditor
-                value={formData.email_body}
-                onChange={(html) => setFormData({ ...formData, email_body: html })}
-              />
-              <div className="mt-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
-                <p className="text-xs font-medium text-slate-600 mb-1">Available Variables:</p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-1 text-xs text-slate-500">
-                  <code>[AGENCY_ADDRESS]</code>
-                  <code>[AGENCY_EMAIL]</code>
-                  <code>[AGENCY_PHONE]</code>
-                  <code>[PAX]</code>
-                  <code>[PNR]</code>
-                  <code>[STATUS]</code>
-                  <code>[ITINERARY]</code>
+            <div className="border-t border-dashed border-slate-300 mb-5" />
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+
+              {/* Row 1: Email Subject | Template Name */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>
+                    Email Subject <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={formData.email_sub}
+                    onChange={(e) => setFormData({ ...formData, email_sub: e.target.value })}
+                    className={inputCls}
+                    placeholder="Enter Email Subject"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    Template Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={formData.tamplate_name}
+                    onChange={(e) => setFormData({ ...formData, tamplate_name: e.target.value })}
+                    className={inputCls}
+                    placeholder="Enter Template Name"
+                  />
                 </div>
               </div>
-            </div>
 
-            {/* Row 3: Template Type | Status */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Row 2: Email Body (rich editor) */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Template Type *
+                <label className={labelCls}>
+                  Email Body <span className="text-red-500">*</span>
                 </label>
-                <select
-                  required
-                  value={formData.Template_Type}
-                  onChange={(e) => setFormData({ ...formData, Template_Type: e.target.value as TemplateTypeOption })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
-                >
-                  <option value="New booking">New booking</option>
-                  <option value="Cancellation">Cancellation</option>
-                  <option value="Ticket Change">Ticket Change</option>
-                </select>
+                <RichEditor
+                  value={formData.email_body}
+                  onChange={(html) => setFormData({ ...formData, email_body: html })}
+                />
+                <div className="mt-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-600 mb-1.5">
+                    Available Variables
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 text-[11px] text-slate-500">
+                    {['[AGENCY_ADDRESS]', '[AGENCY_EMAIL]', '[AGENCY_PHONE]', '[PAX]', '[PNR]', '[STATUS]', '[ITINERARY]'].map((v) => (
+                      <code key={v} className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono">
+                        {v}
+                      </code>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Status
-                </label>
-                <select
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
-                >
-                  <option value="Enabled">Enabled</option>
-                  <option value="Disabled">Disabled</option>
-                </select>
-              </div>
-            </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-3 pt-4 border-t border-slate-200">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 bg-sky-600 text-white text-sm font-medium rounded-lg hover:bg-sky-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSubmitting ? 'Saving...' : (editingId ? 'Update' : 'Submit')}
-              </button>
-              <button
-                type="button"
-                onClick={resetForm}
-                className="px-5 py-2 bg-slate-100 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-200 transition"
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
+              {/* Row 3: Template Type | Status */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>
+                    Template Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={formData.Template_Type}
+                    onChange={(e) => setFormData({ ...formData, Template_Type: e.target.value as TemplateTypeOption })}
+                    className={inputCls}
+                  >
+                    <option value="New booking">New booking</option>
+                    <option value="Cancellation">Cancellation</option>
+                    <option value="Ticket Change">Ticket Change</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelCls}>Status</label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                    className={inputCls}
+                  >
+                    <option value="Enabled">Enabled</option>
+                    <option value="Disabled">Disabled</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2.5 border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5
+                             bg-gradient-to-r from-sky-600 to-blue-600 text-white text-sm font-semibold rounded-lg
+                             shadow-sm hover:from-sky-700 hover:to-blue-700 hover:shadow-md active:scale-[0.98] transition-all
+                             disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor"
+                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                      </svg>
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                      </svg>
+                      {editingId ? 'Update' : 'Submit'}
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -493,36 +583,45 @@ export const EmailTemplates: React.FC = () => {
 
       {/* ===== Pagination ===== */}
       {!loading && data.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 px-4 py-3 bg-white border border-slate-200 rounded-lg mt-4">
-          <div className="text-[13px] text-slate-500">
-            Showing <span className="font-medium text-slate-700">{firstVisible}</span> to{' '}
-            <span className="font-medium text-slate-700">{lastVisible}</span> of{' '}
-            <span className="font-medium text-slate-700">{data.length}</span> records
+        <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="text-[12px] sm:text-[13px] text-slate-500">
+            Showing <span className="font-semibold text-slate-700">{firstVisible}</span> to{' '}
+            <span className="font-semibold text-slate-700">{lastVisible}</span> of{' '}
+            <span className="font-semibold text-slate-700">{data.length}</span> records
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Previous
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                </svg>
+                <span className="hidden sm:inline">Previous</span>
               </button>
-              <button
-                type="button"
-                className="min-w-[34px] h-8 px-3 rounded-md bg-sky-500 text-white text-[13px] font-semibold"
-              >
+
+              <span className="inline-flex items-center justify-center min-w-8 h-8 px-2.5 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 text-white text-[12px] font-bold mx-1">
                 {currentPage}
-              </button>
+              </span>
+
               <button
                 type="button"
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage === pageCount}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Next
+                <span className="hidden sm:inline">Next</span>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                </svg>
               </button>
             </div>
 
@@ -535,9 +634,9 @@ export const EmailTemplates: React.FC = () => {
                     setPerPage(Number(e.target.value));
                     setPage(1);
                   }}
-                  className="appearance-none pl-3 pr-8 py-1.5 text-[13px] text-slate-700 bg-white
-                             border border-slate-200 rounded-md hover:bg-slate-50 cursor-pointer
-                             focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="appearance-none pl-2.5 pr-7 py-1.5 text-[13px] text-slate-700 bg-white
+                             border border-slate-200 rounded-lg hover:bg-sky-50 hover:border-sky-300 cursor-pointer
+                             focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors"
                 >
                   {[10, 25, 50, 100].map((size) => (
                     <option key={size} value={size}>{size}</option>
@@ -555,31 +654,42 @@ export const EmailTemplates: React.FC = () => {
       {/* ===== Delete Confirmation Modal ===== */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4"
           onClick={closeDeleteModal}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6"
+            className="w-full max-w-md bg-white rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-slate-800 mb-2">
-              Delete Email Template
-            </h3>
-            <p className="text-sm text-slate-500 mb-6">
-              Are you sure you want to delete{' '}
-              <span className="font-medium text-slate-700">
-                {deleteTarget.tamplate_name}
-              </span>
-              ?
-            </p>
+            <div className="relative overflow-hidden bg-gradient-to-br from-red-500 via-red-600 to-rose-700 text-white p-4 sm:p-5">
+              <div className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10" />
+              <div className="relative flex items-start gap-3">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white/15 border border-white/25 shrink-0">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M12 9v2m0 4h.01M4.293 15.293A1 1 0 014 14.586V6a2 2 0 012-2h12a2 2 0 012 2v8.586a1 1 0 01-.293.707l-6 6a1 1 0 01-1.414 0l-6-6z" />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold leading-tight">Delete Email Template</h3>
+                  <p className="text-[12px] text-white/80 mt-0.5">This action cannot be undone</p>
+                </div>
+              </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="p-4 sm:p-5">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Are you sure you want to delete{' '}
+                <span className="font-semibold text-slate-800">{deleteTarget.tamplate_name}</span>?
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/70">
               <button
                 type="button"
                 onClick={closeDeleteModal}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium
-                           hover:bg-slate-50 transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2 rounded-lg border border-slate-300 text-slate-700 bg-white text-sm font-semibold hover:bg-slate-50 active:scale-[0.98] transition-all disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -587,10 +697,21 @@ export const EmailTemplates: React.FC = () => {
                 type="button"
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold
-                           hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold
+                           hover:bg-red-700 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isDeleting ? 'Deleting...' : 'Confirm'}
+                {isDeleting ? (
+                  <>
+                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Deleting...
+                  </>
+                ) : (
+                  'Confirm'
+                )}
               </button>
             </div>
           </div>

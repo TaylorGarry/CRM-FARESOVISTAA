@@ -2,7 +2,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IEmailTemplate extends Document {
   tamplate_name: string;
-  Template_Type: 'New booking' | 'Changing';
+  Template_Type: 'New booking' | 'Cancellation' | 'Ticket Change';
   email_sub: string;
   email_body: string;
   status: 'Enabled' | 'Disabled';
