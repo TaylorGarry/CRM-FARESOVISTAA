@@ -39,5 +39,5 @@ export const env = {
   SESSION_TIMEOUT: Number(process.env.SESSION_TIMEOUT || CONSTANTS.SESSION_TIMEOUT),
   ADMIN_USERNAME: process.env.ADMIN_USERNAME || CONSTANTS.ADMIN_USERNAME,
   ADMIN_USER_ID: Number(process.env.ADMIN_USER_ID || CONSTANTS.ADMIN_USER_ID),
-  APP_URL: process.env.APP_URL || 'http://localhost:3000',
+  APP_URL: process.env.APP_URL || 'http://localhost:5173',
 } as const;

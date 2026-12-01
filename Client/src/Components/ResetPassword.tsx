@@ -30,10 +30,10 @@ const ResetPassword: React.FC = () => {
         if (data.success) {
           setIsValid(true);
         } else {
-          navigate('/login');
+          navigate('/forgot-password-error');
         }
       } catch (error) {
-        navigate('/login');
+        navigate('/forgot-password-error');
       }
     };
     validate();

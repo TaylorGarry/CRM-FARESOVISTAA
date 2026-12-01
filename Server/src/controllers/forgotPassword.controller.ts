@@ -14,7 +14,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
     const email = email_id?.trim();
 
     if (!email) {
-      res.redirect('/forgot-password?error=Email required');
+      res.status(400).json({ success: false, message: 'Email is required' });
       return;
     }
 
@@ -44,9 +44,9 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       });
 
       if (sent) {
-        res.redirect('/forgot-password-success');
+        res.status(200).json({ success: true, message: 'Reset instructions sent' });
       } else {
-        res.redirect('/forgot-password-error');
+        res.status(502).json({ success: false, message: 'Unable to send reset instructions. Please try again later.' });
       }
       return;
     } else {
@@ -54,8 +54,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       const user = await User.findOne({ user_email: email });
       
       if (!user) {
-        // PHP: User not found - redirect to error
-        res.redirect('/forgot-password-error');
+        res.status(404).json({ success: false, message: 'No account was found with that email address' });
         return;
       }
 
@@ -78,15 +77,15 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       });
 
       if (sent) {
-        res.redirect('/forgot-password-success');
+        res.status(200).json({ success: true, message: 'Reset instructions sent' });
       } else {
-        res.redirect('/forgot-password-error');
+        res.status(502).json({ success: false, message: 'Unable to send reset instructions. Please try again later.' });
       }
       return;
     }
 
   } catch (error) {
     console.error('Forgot password error:', error);
-    res.redirect('/forgot-password-error');
+    res.status(500).json({ success: false, message: 'Unable to process the request right now. Please try again.' });
   }
 };
