@@ -22,8 +22,10 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
     const code = generateResetCode();
     const forgotDate = getDateTimeSQL();
 
-    // PHP: if($email=='sanjayniist@gmail.com')
-    if (email === 'sanjayniist@gmail.com') {
+    // An address is eligible only when it is linked to a stored account.
+    const admin = await AdminSetting.findOne({ email });
+
+    if (admin) {
       // PHP: Admin - UPDATE tbl_settings SET code='$code', forgot_date='...' WHERE email='$email'
       await AdminSetting.findOneAndUpdate(
         { email: email },
