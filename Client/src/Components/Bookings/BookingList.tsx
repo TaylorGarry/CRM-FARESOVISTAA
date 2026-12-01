@@ -94,6 +94,7 @@ const BookingsList: React.FC = () => {
 
   const [deleteTarget, setDeleteTarget] = useState<BookingRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
 
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -306,13 +307,15 @@ const BookingsList: React.FC = () => {
   ];
 
   const actions = (record: BookingRecord) => (
-    <div className="relative flex justify-end group">
+    <div className="relative flex justify-end">
       {/* Trigger — always visible, compact */}
       <button
         type="button"
+        onClick={() => setOpenActionId((current) => current === record._id ? null : record._id)}
         className="text-slate-500 hover:text-slate-800 transition p-1 rounded-full hover:bg-slate-100"
         title="Actions"
         aria-label="Actions"
+        aria-expanded={openActionId === record._id}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
@@ -325,16 +328,14 @@ const BookingsList: React.FC = () => {
       </button>
 
       {/* Popover — appears above the row, does NOT affect table layout */}
-      <div
+      {openActionId === record._id && <div
+        onClick={() => setOpenActionId(null)}
         className="
           absolute right-0 bottom-full mb-2 z-50
           flex items-center gap-2
           px-3 py-2 rounded-lg
           bg-white border border-slate-200 shadow-lg
           whitespace-nowrap
-          opacity-0 invisible translate-y-1
-          group-hover:opacity-100 group-hover:visible group-hover:translate-y-0
-          transition-all duration-200 ease-out
         "
       >
         {/* View — eye */}
@@ -418,7 +419,7 @@ const BookingsList: React.FC = () => {
               d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
         </button>
-      </div>
+      </div>}
     </div>
   );
 
