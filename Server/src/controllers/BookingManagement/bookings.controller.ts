@@ -146,6 +146,11 @@ const enrichAssignmentNames = async (rows: any[]) => {
 /**
  * Normalize + sanitize incoming booking payload (create/update).
  */
+const normalizeBookingPersonName = (value: unknown): string =>
+  String(value || '').trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) =>
+    `${separator}${letter.toUpperCase()}`,
+  );
+
 const buildBookingPayload = (body: any) => {
   const paxInput = Array.isArray(body.pax) ? body.pax : [];
 
@@ -154,9 +159,9 @@ const buildBookingPayload = (body: any) => {
     .map((p: any) => ({
       type: p.type || 'Adult',
       gender: p.gender || 'Male',
-      first_name: String(p.first_name || '').trim(),
-      middle_name: String(p.middle_name || '').trim(),
-      last_name: String(p.last_name || '').trim(),
+      first_name: normalizeBookingPersonName(p.first_name),
+      middle_name: normalizeBookingPersonName(p.middle_name),
+      last_name: normalizeBookingPersonName(p.last_name),
       dob: String(p.dob || '').trim(),
       passport_number: String(p.passport_number || '').trim(),
       pid: String(p.pid || '').trim(),
@@ -166,7 +171,7 @@ const buildBookingPayload = (body: any) => {
   return {
     pnr: String(body.pnr || '').trim().toUpperCase(),
     airline_pnr: String(body.airline_pnr || '').trim().toUpperCase(),
-    customer_name: String(body.customer_name || '').trim(),
+    customer_name: normalizeBookingPersonName(body.customer_name),
     email: String(body.email || '').trim().toLowerCase(),
     billing_phone: String(body.billing_phone || '').trim(),
     alternate_phone: String(body.alternate_phone || '').trim(),
@@ -1250,7 +1255,7 @@ export const updateContactInfo = async (req: Request, res: Response): Promise<Re
 
     const user = getUser(req);
 
-    if (req.body.customer_name !== undefined) booking.customer_name = String(req.body.customer_name).trim();
+    if (req.body.customer_name !== undefined) booking.customer_name = normalizeBookingPersonName(req.body.customer_name);
     if (req.body.email !== undefined) booking.email = String(req.body.email).trim().toLowerCase();
     if (req.body.billing_phone !== undefined) booking.billing_phone = String(req.body.billing_phone).trim();
     if (req.body.alternate_phone !== undefined) booking.alternate_phone = String(req.body.alternate_phone).trim();
@@ -1298,9 +1303,9 @@ export const updatePaxInfo = async (req: Request, res: Response): Promise<Respon
       .map((p: any) => ({
         type: p.type || 'Adult',
         gender: p.gender || 'Male',
-        first_name: String(p.first_name || '').trim(),
-        middle_name: String(p.middle_name || '').trim(),
-        last_name: String(p.last_name || '').trim(),
+        first_name: normalizeBookingPersonName(p.first_name),
+        middle_name: normalizeBookingPersonName(p.middle_name),
+        last_name: normalizeBookingPersonName(p.last_name),
         dob: String(p.dob || '').trim(),
         passport_number: String(p.passport_number || '').trim(),
         pid: String(p.pid || '').trim(),

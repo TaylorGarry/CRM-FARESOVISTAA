@@ -27,6 +27,11 @@ const emptyPax: BookingPax = {
   dob: '',
 };
 
+const formatPersonName = (value: string) =>
+  value.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) =>
+    `${separator}${letter.toUpperCase()}`,
+  );
+
 const initialForm = {
   pnr: '',
   airline_pnr: '',
@@ -236,11 +241,16 @@ const BookingForm: React.FC = () => {
       const payload: BookingPayload = {
         pnr: form.pnr.trim(),
         airline_pnr: form.airline_pnr.trim(),
-        customer_name: form.customer_name.trim(),
+        customer_name: formatPersonName(form.customer_name.trim()),
         email: form.email.trim(),
         billing_phone: form.billing_phone.trim(),
         alternate_phone: form.alternate_phone.trim(),
-        pax: validPax,
+        pax: validPax.map((pax) => ({
+          ...pax,
+          first_name: formatPersonName(pax.first_name.trim()),
+          middle_name: formatPersonName((pax.middle_name || '').trim()),
+          last_name: formatPersonName(pax.last_name.trim()),
+        })),
         trip_type: form.trip_type,
         from: form.from.trim(),
         destination: form.destination.trim(),
@@ -380,7 +390,7 @@ const BookingForm: React.FC = () => {
               <input
                 className={inputCls}
                 value={form.customer_name}
-                onChange={(e) => update('customer_name', e.target.value)}
+                onChange={(e) => update('customer_name', formatPersonName(e.target.value))}
                 placeholder="Customer Name"
                 required
               />
@@ -483,7 +493,7 @@ const BookingForm: React.FC = () => {
                       <input
                         className={inputCls}
                         value={p.first_name}
-                        onChange={(e) => updatePax(idx, 'first_name', e.target.value)}
+                        onChange={(e) => updatePax(idx, 'first_name', formatPersonName(e.target.value))}
                         placeholder="First name"
                       />
                     </td>
@@ -491,7 +501,7 @@ const BookingForm: React.FC = () => {
                       <input
                         className={inputCls}
                         value={p.middle_name || ''}
-                        onChange={(e) => updatePax(idx, 'middle_name', e.target.value)}
+                        onChange={(e) => updatePax(idx, 'middle_name', formatPersonName(e.target.value))}
                         placeholder="Middle name"
                       />
                     </td>
@@ -499,7 +509,7 @@ const BookingForm: React.FC = () => {
                       <input
                         className={inputCls}
                         value={p.last_name}
-                        onChange={(e) => updatePax(idx, 'last_name', e.target.value)}
+                        onChange={(e) => updatePax(idx, 'last_name', formatPersonName(e.target.value))}
                         placeholder="Last name"
                       />
                     </td>
@@ -591,7 +601,7 @@ const BookingForm: React.FC = () => {
                     <input
                       className={inputCls}
                       value={p.first_name}
-                      onChange={(e) => updatePax(idx, 'first_name', e.target.value)}
+                      onChange={(e) => updatePax(idx, 'first_name', formatPersonName(e.target.value))}
                       placeholder="First name"
                     />
                   </div>
@@ -600,7 +610,7 @@ const BookingForm: React.FC = () => {
                     <input
                       className={inputCls}
                       value={p.last_name}
-                      onChange={(e) => updatePax(idx, 'last_name', e.target.value)}
+                      onChange={(e) => updatePax(idx, 'last_name', formatPersonName(e.target.value))}
                       placeholder="Last name"
                     />
                   </div>
@@ -609,7 +619,7 @@ const BookingForm: React.FC = () => {
                     <input
                       className={inputCls}
                       value={p.middle_name || ''}
-                      onChange={(e) => updatePax(idx, 'middle_name', e.target.value)}
+                      onChange={(e) => updatePax(idx, 'middle_name', formatPersonName(e.target.value))}
                       placeholder="Middle name"
                     />
                   </div>
