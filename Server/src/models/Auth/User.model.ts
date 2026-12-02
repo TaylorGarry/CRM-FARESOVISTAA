@@ -8,8 +8,8 @@ export interface IUser extends Document {
   user_email: string;
   user_name: string;
   user_role: string;
-  gender?: 'Male' | 'Female';
-  user_gender?: 'Male' | 'Female';
+  gender?: 'Male' | 'Female' | 'Other';
+  user_gender?: 'Male' | 'Female' | 'Other';
   dob?: Date;
   user_dob?: Date;
   mobile?: string;
@@ -34,8 +34,8 @@ const UserSchema = new Schema<IUser>({
   user_email: { type: String, required: true, unique: true },
   user_name: { type: String, required: true },
   user_role: { type: String, required: true },
-  gender: { type: String, enum: ['Male', 'Female'] },
-  user_gender: { type: String, enum: ['Male', 'Female'] },
+  gender: { type: String, enum: ['Male', 'Female', 'Other'] },
+  user_gender: { type: String, enum: ['Male', 'Female', 'Other'] },
   dob: { type: Date },
   user_dob: { type: Date },
   mobile: { type: String, default: '' },

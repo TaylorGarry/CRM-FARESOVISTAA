@@ -2,7 +2,7 @@ import { api } from './api';
 
 export interface BookingPax {
   type: 'Adult' | 'Child' | 'Infant';
-  gender: 'Male' | 'Female';
+  gender: 'Male' | 'Female' | 'Other';
   first_name: string;
   middle_name?: string;
   last_name: string;
@@ -321,17 +321,6 @@ export const bookingApi = {
   updatePaymentInfo: (id: string, data: Partial<BookingPayload>) =>
     api.patch<ItemResponse>(`/bookings/${id}/payment-info`, data),
 
-//   uploadItineraryImage: (file: File) => {
-//   const formData = new FormData();
-//   formData.append('image', file);
-//   return api.post<{ success: boolean; url: string; public_id: string }>(
-//     '/uploads/itinerary-image',
-//     formData,
-//     {
-//       headers: { 'Content-Type': 'multipart/form-data' },
-//     }
-//   );
-// },
 uploadItineraryImage: (files: File[]) => {
   const formData = new FormData();
   files.forEach((file) => formData.append('images', file));

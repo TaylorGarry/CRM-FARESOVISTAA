@@ -1,5 +1,5 @@
 export const PAX_TYPES = ['Adult', 'Child', 'Infant'] as const;
-export const GENDERS = ['Male', 'Female'] as const;
+export const GENDERS = ['Male', 'Female', 'Other'] as const;
 export const TRIP_TYPES = ['Oneway', 'Roundtrip'] as const;
 export const CURRENCIES = ['USD', 'CAD'] as const;
 

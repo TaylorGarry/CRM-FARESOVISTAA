@@ -18,7 +18,7 @@ import PassengerInfoTab from "./tabs/PassengerInfoTab";
 import PaymentInfoTab from "./tabs/PaymentInfoTab";
 import AddRemarksTab from "./tabs/AddRemarksTab";
 import StatusHistoryTab from "./tabs/StatusHistoryTab";
-import AssignmentHistoryTab from"./tabs/AssignmentHistoryTab";
+import AssignmentHistoryTab from "./tabs/AssignmentHistoryTab";
 import CcaSummaryTab from "./tabs/CcaSummaryTab";
 
 /* ------------------------------------------------------------------ */
@@ -151,7 +151,6 @@ const BookingDetail: React.FC = () => {
             `You already have an open booking (${otherPnr || ''}). Add a remark to release it first.`,
             { duration: 5000 }
           );
-          // Redirect to the other lock
           const otherId = err?.response?.data?.other_lock?.booking_id;
           if (otherId) {
             navigate(`/bookings/view/${otherId}`, { replace: true });
@@ -205,7 +204,6 @@ const BookingDetail: React.FC = () => {
   };
 
   const handleRemarkSaved = async () => {
-    // Lock is released server-side by addRemark; clear locally too
     clearLock();
     setMode('readonly');
     setLockedByName('');
@@ -225,53 +223,132 @@ const BookingDetail: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center py-16">
-        <div className="w-8 h-8 border-4 border-sky-600 border-t-transparent rounded-full animate-spin" />
+      <div className="-m-4 lg:-m-8 bg-slate-50 min-h-full pt-11">
+        <div className="p-4 sm:p-6">
+          <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+            <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+            <div className="p-10 flex flex-col items-center justify-center gap-3 text-sm text-slate-500">
+              <svg className="w-8 h-8 animate-spin text-sky-600" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
+              Loading booking...
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!booking) return null;
 
-
+  const ccaStyles =
+    booking.cca_status === 'DONE'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+      : booking.cca_status === 'SENT'
+        ? 'border-amber-200 bg-amber-50 text-amber-700'
+        : 'border-slate-200 bg-slate-50 text-slate-500';
 
   return (
-    <div className="-m-4 lg:-m-8 bg-slate-50 min-h-full pt-11 ">
+    <div className="-m-4 lg:-m-8 bg-slate-50 min-h-full pt-11">
       {/* ---------- Read-only banner ---------- */}
       {mode === 'readonly' && lockedByName && (
-        <div className="bg-amber-50 border-b border-amber-200 px-6 py-2 text-[13px] text-amber-800 flex items-center gap-2">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-            />
-          </svg>
-          <span>
-            This booking is being edited by <strong>{lockedByName}</strong>. You can
-            view but not save changes.
-          </span>
+        <div className="border-b border-amber-200 bg-amber-50">
+          <div className="px-4 sm:px-6 py-2.5 flex items-start sm:items-center gap-2 text-[12px] sm:text-[13px] text-amber-800">
+            <svg className="w-4 h-4 mt-0.5 sm:mt-0 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <span className="min-w-0">
+              This booking is being edited by <strong>{lockedByName}</strong>. You can
+              view but not save changes.
+            </span>
+          </div>
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-        <span className="text-sm font-medium text-slate-700">Credit Card Authorization</span>
-        <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium ${booking.cca_status === 'DONE' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : booking.cca_status === 'SENT' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
-          {booking.cca_status || 'NOT SENT'}
-        </span>
+      {/* ---------- Hero / page header ---------- */}
+      <div className="p-4 sm:p-6 pb-0">
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white p-4 sm:p-6 shadow-md">
+          {/* decorative circles */}
+          <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10" />
+          <div className="pointer-events-none absolute right-10 top-16 w-24 h-24 rounded-full bg-white/10" />
+
+          <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3 min-w-0">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 border border-white/20 shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-2xl font-bold leading-tight">Booking Detail</h1>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="text-[12px] sm:text-sm text-white/80">
+                    PNR: <span className="font-mono font-semibold text-white">{booking.pnr || '-'}</span>
+                  </p>
+                  {booking.booking_status && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 border border-white/25 px-2 py-0.5 text-[11px] font-semibold">
+                      <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+                        mode === 'edit' ? 'bg-emerald-300' : 'bg-amber-300'
+                      }`} />
+                      {booking.booking_status}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                mode === 'edit'
+                  ? 'border-emerald-300/40 bg-emerald-400/20 text-white'
+                  : 'border-amber-300/40 bg-amber-400/20 text-white'
+              }`}>
+                <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+                  mode === 'edit' ? 'bg-emerald-300' : 'bg-amber-300'
+                }`} />
+                {mode === 'edit' ? 'Editing' : 'Read-only'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- CCA status strip ---------- */}
+      <div className="px-4 sm:px-6 pt-4">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+          <span className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-medium text-slate-700 min-w-0">
+            <svg className="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+            <span className="truncate">Credit Card Authorization</span>
+          </span>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${ccaStyles}`}>
+            <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+              booking.cca_status === 'DONE'
+                ? 'bg-emerald-500'
+                : booking.cca_status === 'SENT'
+                  ? 'bg-amber-500'
+                  : 'bg-slate-400'
+            }`} />
+            {booking.cca_status || 'NOT SENT'}
+          </span>
+        </div>
       </div>
 
       {/* ---------- Tab bar ---------- */}
-      <div className="bg-white border-b border-slate-200">
-        <div className="flex items-stretch overflow-x-auto overflow-y-hidden">
+      <div className="mt-4 bg-white border-y border-slate-200 relative">
+        <div className="flex items-stretch overflow-x-auto overflow-y-hidden scrollbar-thin">
           {TABS.map((t) => {
             const isActive = activeTab === t.key;
             const isRemarks = t.key === 'add-remarks';
-            const isHistory = t.key === 'status-history' || t.key === 'assignment-history';
-
-            // In edit mode, keep Add Remarks visually highlighted
             const accent = isRemarks && mode === 'edit' ? 'text-amber-600' : '';
+            const underlineColor =
+              isRemarks && mode === 'edit' ? 'bg-amber-400' : 'bg-sky-500';
 
             return (
               <button
@@ -279,27 +356,27 @@ const BookingDetail: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTab(t.key)}
                 className={`
-                  relative flex-shrink-0 px-5 py-2 text-[12px] font-semibold tracking-wide whitespace-nowrap
+                  relative flex-shrink-0 px-4 sm:px-5 py-2.5 text-[12px] font-semibold tracking-wide whitespace-nowrap
                   transition-colors
-                  ${isActive
-                    ? 'text-slate-900'
-                    : 'text-slate-500 hover:text-slate-800'}
+                  ${isActive ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'}
                   ${accent}
-                  ${isHistory ? '' : ''}
                 `}
               >
                 {t.label}
                 {isActive && (
-                  <span className="absolute left-3 right-3 -bottom-px h-0.5 bg-amber-400 rounded-full" />
+                  <span className={`absolute left-3 right-3 -bottom-px h-0.5 rounded-full ${underlineColor}`} />
                 )}
               </button>
             );
           })}
         </div>
+        {/* fade edges to hint at horizontal scroll on mobile */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent" />
       </div>
 
       {/* ---------- Tab content ---------- */}
-      <div className="p-2">
+      <div className="p-4 sm:p-6">
         {activeTab === 'user-search' && (
           <UserSearchTab
             booking={booking}

@@ -48,7 +48,7 @@ export interface CardType {
 export interface EmailTemplate {
   _id: string;
   tamplate_name: string;
-  Template_Type: 'New booking' | 'Changing';
+  Template_Type: 'New booking' | 'Cancellation' | 'Ticket Change';
   email_sub: string;
   email_body: string;
   status: MasterStatus;

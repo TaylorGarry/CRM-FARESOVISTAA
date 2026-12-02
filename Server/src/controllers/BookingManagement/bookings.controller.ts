@@ -146,17 +146,22 @@ const enrichAssignmentNames = async (rows: any[]) => {
 /**
  * Normalize + sanitize incoming booking payload (create/update).
  */
+const normalizeBookingPersonName = (value: unknown): string =>
+  String(value || '').trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) =>
+    `${separator}${letter.toUpperCase()}`,
+  );
+
 const buildBookingPayload = (body: any) => {
   const paxInput = Array.isArray(body.pax) ? body.pax : [];
 
   const pax = paxInput
-    .filter((p: any) => p && (p.first_name || p.last_name))
+    .filter((p: any) => p && String(p.first_name || '').trim())
     .map((p: any) => ({
       type: p.type || 'Adult',
       gender: p.gender || 'Male',
-      first_name: String(p.first_name || '').trim(),
-      middle_name: String(p.middle_name || '').trim(),
-      last_name: String(p.last_name || '').trim(),
+      first_name: normalizeBookingPersonName(p.first_name),
+      middle_name: normalizeBookingPersonName(p.middle_name),
+      last_name: normalizeBookingPersonName(p.last_name),
       dob: String(p.dob || '').trim(),
       passport_number: String(p.passport_number || '').trim(),
       pid: String(p.pid || '').trim(),
@@ -166,7 +171,7 @@ const buildBookingPayload = (body: any) => {
   return {
     pnr: String(body.pnr || '').trim().toUpperCase(),
     airline_pnr: String(body.airline_pnr || '').trim().toUpperCase(),
-    customer_name: String(body.customer_name || '').trim(),
+    customer_name: normalizeBookingPersonName(body.customer_name),
     email: String(body.email || '').trim().toLowerCase(),
     billing_phone: String(body.billing_phone || '').trim(),
     alternate_phone: String(body.alternate_phone || '').trim(),
@@ -218,6 +223,48 @@ const buildBookingPayload = (body: any) => {
   };
 };
 
+const getMissingRequiredBookingFields = (body: any): string[] => {
+  const missing: string[] = [];
+  const hasText = (value: unknown) => String(value ?? '').trim().length > 0;
+  const hasNumber = (value: unknown) =>
+    hasText(value) && Number.isFinite(Number(value));
+
+  if (!hasText(body.pnr)) missing.push('PNR');
+  if (!hasText(body.customer_name)) missing.push('Customer Name');
+  if (!hasText(body.email)) missing.push('Email');
+  if (!hasText(body.billing_phone)) missing.push('Billing Phone Number');
+
+  const passengers = Array.isArray(body.pax) ? body.pax : [];
+  if (passengers.length === 0) missing.push('Passenger details');
+  passengers.forEach((passenger: any, index: number) => {
+    const label = `Passenger ${index + 1}`;
+    if (!hasText(passenger?.type)) missing.push(`${label} Type`);
+    if (!hasText(passenger?.gender)) missing.push(`${label} Gender`);
+    if (!hasText(passenger?.first_name)) missing.push(`${label} First Name`);
+    if (!hasText(passenger?.dob)) missing.push(`${label} DOB`);
+  });
+
+  if (!['Oneway', 'Roundtrip'].includes(body.trip_type)) missing.push('Trip Type');
+  if (!hasText(body.from)) missing.push('From');
+  if (!hasText(body.destination)) missing.push('Destination');
+  if (!hasText(body.departure_date)) missing.push('Departure Date');
+  if (body.trip_type === 'Roundtrip' && !hasText(body.return_date)) missing.push('Return Date');
+
+  if (!hasNumber(body.total_amount)) missing.push('Total Amount');
+  if (!hasNumber(body.ticket_cost)) missing.push('Ticket Cost');
+  if (!hasNumber(body.mco)) missing.push('MCO');
+  if (!hasNumber(body.airline_fee)) missing.push('Airline Fee');
+  if (!hasText(body.currency)) missing.push('Currency');
+  if (!hasText(body.card_number)) missing.push('Card Number');
+  if (!hasText(body.card_holder_name)) missing.push('Card Holder Name');
+  if (!hasText(body.card_type)) missing.push('Select Card');
+  if (!hasText(body.card_expiry_year)) missing.push('Card Expiry Year');
+  if (!hasText(body.card_expiry_month)) missing.push('Card Expiry Month');
+  if (!hasText(body.booking_status)) missing.push('Booking Status');
+
+  return missing;
+};
+
 /* ------------------------------------------------------------------ */
 /* Create                                                              */
 /* ------------------------------------------------------------------ */
@@ -227,6 +274,14 @@ export const createBooking = async (
   res: Response
 ): Promise<Response> => {
   try {
+    const missingFields = getMissingRequiredBookingFields(req.body || {});
+    if (missingFields.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Please enter the following required details: ${missingFields.join(', ')}`,
+      });
+    }
+
     const payload = buildBookingPayload(req.body);
     const user = getUser(req);
 
@@ -492,7 +547,10 @@ export const updateBooking = async (
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
 
-    const payload = buildBookingPayload(req.body);
+    // The edit form only sends fields it exposes. Build against the existing
+    // record so fields maintained in other booking tabs are not reset to
+    // empty/default values when they are omitted from this request.
+    const payload = buildBookingPayload({ ...existing.toObject(), ...req.body });
 
     Object.assign(existing, payload, {
       update_by: getUserDisplayName(user),
@@ -1250,7 +1308,7 @@ export const updateContactInfo = async (req: Request, res: Response): Promise<Re
 
     const user = getUser(req);
 
-    if (req.body.customer_name !== undefined) booking.customer_name = String(req.body.customer_name).trim();
+    if (req.body.customer_name !== undefined) booking.customer_name = normalizeBookingPersonName(req.body.customer_name);
     if (req.body.email !== undefined) booking.email = String(req.body.email).trim().toLowerCase();
     if (req.body.billing_phone !== undefined) booking.billing_phone = String(req.body.billing_phone).trim();
     if (req.body.alternate_phone !== undefined) booking.alternate_phone = String(req.body.alternate_phone).trim();
@@ -1294,13 +1352,13 @@ export const updatePaxInfo = async (req: Request, res: Response): Promise<Respon
     const paxInput = Array.isArray(req.body.pax) ? req.body.pax : [];
 
     const pax = paxInput
-      .filter((p: any) => p && (p.first_name || p.last_name))
+      .filter((p: any) => p && String(p.first_name || '').trim())
       .map((p: any) => ({
         type: p.type || 'Adult',
         gender: p.gender || 'Male',
-        first_name: String(p.first_name || '').trim(),
-        middle_name: String(p.middle_name || '').trim(),
-        last_name: String(p.last_name || '').trim(),
+        first_name: normalizeBookingPersonName(p.first_name),
+        middle_name: normalizeBookingPersonName(p.middle_name),
+        last_name: normalizeBookingPersonName(p.last_name),
         dob: String(p.dob || '').trim(),
         passport_number: String(p.passport_number || '').trim(),
         pid: String(p.pid || '').trim(),

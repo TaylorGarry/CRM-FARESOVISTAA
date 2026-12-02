@@ -1,129 +1,101 @@
-import React, { useRef } from 'react';
+import React from 'react';
+import dayjs, { type Dayjs } from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+
+dayjs.extend(customParseFormat);
 
 interface DateInputProps {
-  value: string;               // stored as "MM/DD/YYYY" (may be partial)
+  value: string;
   onChange: (value: string) => void;
-  className?: string;          // pass your inputCls styles here
+  className?: string;
   disabled?: boolean;
 }
+
+const DATE_FORMAT = 'MM/DD/YYYY';
 
 const DateInput: React.FC<DateInputProps> = ({
   value,
   onChange,
-  className = '',
   disabled = false,
 }) => {
-  const monthRef = useRef<HTMLInputElement>(null);
-  const dayRef = useRef<HTMLInputElement>(null);
-  const yearRef = useRef<HTMLInputElement>(null);
+  const parsedValue = value ? dayjs(value, DATE_FORMAT, true) : null;
 
-  // Split "MM/DD/YYYY" (or partial) into three parts
-  const [mm = '', dd = '', yyyy = ''] = (value || '').split('/');
-
-  const emit = (m: string, d: string, y: string) => {
-    onChange(`${m}/${d}/${y}`);
+  const handleChange = (date: Dayjs | null) => {
+    onChange(date?.isValid() ? date.format(DATE_FORMAT) : '');
   };
-
-  const handleMonth = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
-    emit(digits, dd, yyyy);
-
-    // Auto-advance when 2 digits typed (or a leading 2-9 makes 2-digit month impossible)
-    if (digits.length === 2 || (digits.length === 1 && Number(digits) > 1)) {
-      dayRef.current?.focus();
-      dayRef.current?.select();
-    }
-  };
-
-  const handleDay = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
-    emit(mm, digits, yyyy);
-
-    if (digits.length === 2 || (digits.length === 1 && Number(digits) > 3)) {
-      yearRef.current?.focus();
-      yearRef.current?.select();
-    }
-  };
-
-  const handleYear = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
-    emit(mm, dd, digits);
-  };
-
-  const handleMonthKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !mm) {
-      e.preventDefault();
-      // move backwards out of this input naturally (handled by parent form keyDown)
-    }
-  };
-
-  const handleDayKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !dd) {
-      e.preventDefault();
-      monthRef.current?.focus();
-      monthRef.current?.select();
-    }
-  };
-
-  const handleYearKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !yyyy) {
-      e.preventDefault();
-      dayRef.current?.focus();
-      dayRef.current?.select();
-    }
-  };
-
-  // Shared input styles — dashed underline to look like one field
-  const baseCls =
-    'bg-transparent outline-none text-sm text-slate-800 text-center';
 
   return (
-    <div
-      className={`${className} flex items-center gap-0 px-2 h-9`}
-      style={{ paddingTop: 0, paddingBottom: 0 }}
-    >
-      <input
-        ref={monthRef}
-        type="text"
-        inputMode="numeric"
-        value={mm}
-        onChange={handleMonth}
-        onKeyDown={handleMonthKeyDown}
-        onFocus={(e) => e.target.select()}
-        placeholder="MM"
-        maxLength={2}
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <DatePicker
+        value={parsedValue?.isValid() ? parsedValue : null}
+        onChange={handleChange}
+        format={DATE_FORMAT}
         disabled={disabled}
-        className={`${baseCls} w-8`}
+        closeOnSelect
+        slotProps={{
+          textField: {
+            fullWidth: true,
+            size: 'small',
+            className: 'w-full',
+            slotProps: {
+              htmlInput: { 'aria-label': 'Choose date' },
+            },
+            sx: {
+              '& .MuiOutlinedInput-root': {
+                minHeight: 40,
+                borderRadius: '0.5rem',
+                backgroundColor: disabled ? '#f8fafc' : '#fff',
+                color: '#1e293b',
+                fontSize: '0.875rem',
+                '& fieldset': { borderColor: '#cbd5e1' },
+                '&:hover fieldset': { borderColor: '#94a3b8' },
+                '&.Mui-focused fieldset': {
+                  borderColor: '#0284c7',
+                  borderWidth: 2,
+                },
+              },
+              '& .MuiInputBase-input': { padding: '9px 12px' },
+              '& .MuiInputAdornment-root .MuiIconButton-root': {
+                color: '#0284c7',
+                borderRadius: '0.5rem',
+                '&:hover': { backgroundColor: '#f0f9ff' },
+              },
+            },
+          },
+          popper: {
+            sx: {
+              '& .MuiPaper-root': {
+                borderRadius: '16px',
+                border: '1px solid #e2e8f0',
+                boxShadow: '0 18px 50px rgba(15, 23, 42, 0.18)',
+                overflow: 'hidden',
+              },
+              '& .MuiPickersCalendarHeader-label': {
+                color: '#0f172a',
+                fontWeight: 700,
+              },
+              '& .MuiDayCalendar-weekDayLabel': {
+                color: '#64748b',
+                fontWeight: 600,
+              },
+              '& .MuiPickersDay-root.Mui-selected': {
+                backgroundColor: '#0284c7',
+                '&:hover': { backgroundColor: '#0369a1' },
+              },
+              '& .MuiPickersDay-root:not(.Mui-selected):hover': {
+                backgroundColor: '#e0f2fe',
+              },
+              '& .MuiPickersYear-yearButton.Mui-selected': {
+                backgroundColor: '#0284c7',
+              },
+            },
+          },
+        }}
       />
-      <span className="text-slate-400 select-none">/</span>
-      <input
-        ref={dayRef}
-        type="text"
-        inputMode="numeric"
-        value={dd}
-        onChange={handleDay}
-        onKeyDown={handleDayKeyDown}
-        onFocus={(e) => e.target.select()}
-        placeholder="DD"
-        maxLength={2}
-        disabled={disabled}
-        className={`${baseCls} w-8`}
-      />
-      <span className="text-slate-400 select-none">/</span>
-      <input
-        ref={yearRef}
-        type="text"
-        inputMode="numeric"
-        value={yyyy}
-        onChange={handleYear}
-        onKeyDown={handleYearKeyDown}
-        onFocus={(e) => e.target.select()}
-        placeholder="YYYY"
-        maxLength={4}
-        disabled={disabled}
-        className={`${baseCls} w-12`}
-      />
-    </div>
+    </LocalizationProvider>
   );
 };
 

@@ -44,7 +44,11 @@ const MaskedInput: React.FC<MaskedInputProps> = ({
         onClick={() => setShow((s) => !s)}
         tabIndex={-1}
         title={show ? 'Hide' : 'Show'}
-        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+        aria-label={show ? 'Hide value' : 'Show value'}
+        aria-pressed={show}
+        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-md
+                   text-slate-400 hover:text-sky-700 hover:bg-sky-50
+                   active:scale-95 transition-all"
       >
         {show ? (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

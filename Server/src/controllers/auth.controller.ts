@@ -9,6 +9,9 @@ import { AuthRequest } from '../types';
 import { hashPassword, isHashedPassword, verifyPassword } from '../utils/password';
 import { isAdminRequest } from '../middleware/admin.middleware';
 
+const normalizePersonName = (value: unknown): string =>
+  String(value ?? '').trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`);
+
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -16,7 +19,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     // PHP: if(!empty($uname) or !empty($pass))
     if (!uname || !password) {
-      res.redirect('/login?stat=Invalid username or password');
+      res.status(401).json({ success: false, message: 'Incorrect username or password' });
       return;
     }
 
@@ -72,7 +75,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         });
         return;
       } else {
-        res.redirect('/login?stat=Invalid username or password');
+        res.status(401).json({ success: false, message: 'Incorrect username or password' });
         return;
       }
     }
@@ -136,13 +139,13 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       });
       return;
     } else {
-      res.redirect('/login?stat=Invalid username or password');
+      res.status(401).json({ success: false, message: 'Incorrect username or password' });
       return;
     }
 
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ success: false, message: 'Login failed' });
+    res.status(500).json({ success: false, message: 'Unable to sign in right now. Please try again.' });
   }
 };
 
@@ -211,6 +214,7 @@ export const checkSession = async (req: Request, res: Response): Promise<void> =
       user: {
         user_id: decoded.user_id,
         user_login: decoded.user_login,
+        user_name: decoded.user_name,
         user_role: decoded.user_role,
         isAdmin: decoded.isAdmin
       }
@@ -241,6 +245,7 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
       address,
       webmail_password
     } = req.body;
+    const normalizedName = normalizePersonName(user_name);
 
     if (user_password && !isAdminRequest(req)) {
       res.status(403).json({ success: false, message: 'Only administrators can set user passwords' });
@@ -249,7 +254,7 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
 
     const normalizedGender = gender || user_gender;
     const normalizedDob = dob || user_dob;
-    if (!user_login || !user_password || !user_email || !user_name || !normalizedGender) {
+    if (!user_login || !user_password || !user_email || !normalizedName || !normalizedGender) {
       res.status(400).json({ success: false, message: 'Name, username, email, gender and password are required' });
       return;
     }
@@ -287,7 +292,7 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
       user_login,
       user_password, // Plain text like PHP (will be hashed in production)
       user_email,
-      user_name,
+      user_name: normalizedName,
       user_role: user_role || 'User',
       gender: normalizedGender,
       user_gender: normalizedGender,
@@ -333,8 +338,10 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
 
 export const getUsers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    // PHP: $sql = mysqli_query($conn, "SELECT * FROM tbl_users WHERE delete_status='False'");
-    const userQuery = User.find({ delete_status: 'False' });
+    const includeDeleted = req.query.includeDeleted === 'true';
+    // Keep deleted-user listing on this established route so it cannot be
+    // mistaken for the /users/:id route by older Express processes.
+    const userQuery = User.find({ delete_status: includeDeleted ? 'True' : 'False' });
     const users = await userQuery.select('-user_password -__v');
 
     res.status(200).json({
@@ -349,6 +356,20 @@ export const getUsers = async (req: AuthRequest, res: Response): Promise<void> =
       success: false,
       message: 'Failed to fetch users'
     });
+  }
+};
+
+export const getDeletedUsers = async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    const users = await User.find({ delete_status: 'True' })
+      .select('-user_password -webmail_password -__v')
+      .sort({ delete_date: -1, user_id: 1 });
+
+    res.status(200).json({ success: true, data: users, count: users.length });
+  } catch (error) {
+    console.error('Get deleted users error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch deleted users' });
   }
 };
 
@@ -405,6 +426,7 @@ export const updateUser = async (req: AuthRequest, res: Response): Promise<void>
       address,
       webmail_password
     } = req.body;
+    const normalizedName = normalizePersonName(user_name);
 
     if (user_password && !isAdminRequest(req)) {
       res.status(403).json({ success: false, message: 'Only administrators can change user passwords' });
@@ -454,7 +476,13 @@ export const updateUser = async (req: AuthRequest, res: Response): Promise<void>
     if (user_login) updateData.user_login = user_login;
     if (user_password) updateData.user_password = user_password;
     if (user_email) updateData.user_email = user_email;
-    if (user_name) updateData.user_name = user_name;
+    if (user_name !== undefined) {
+      if (!normalizedName) {
+        res.status(400).json({ success: false, message: 'Name cannot be empty' });
+        return;
+      }
+      updateData.user_name = normalizedName;
+    }
     if (user_role) updateData.user_role = user_role;
     if (user_status) updateData.user_status = user_status;
     if (delete_status) updateData.delete_status = delete_status;
@@ -530,6 +558,26 @@ export const deleteUser = async (req: AuthRequest, res: Response): Promise<void>
       success: false,
       message: 'Failed to delete user'
     });
+  }
+};
+
+export const restoreUser = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const user = await User.findOneAndUpdate(
+      { user_id: parseInt(req.params.id, 10), delete_status: 'True' },
+      { delete_status: 'False', update_by: req.user?.user_login || 'system' },
+      { new: true }
+    ).select('-user_password -webmail_password -__v');
+
+    if (!user) {
+      res.status(404).json({ success: false, message: 'Deleted user not found' });
+      return;
+    }
+
+    res.status(200).json({ success: true, message: 'User restored successfully', data: user });
+  } catch (error) {
+    console.error('Restore user error:', error);
+    res.status(500).json({ success: false, message: 'Failed to restore user' });
   }
 };
 

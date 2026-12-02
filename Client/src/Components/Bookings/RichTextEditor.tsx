@@ -1,397 +1,3 @@
-// import React, { useRef } from 'react';
-// import { useEditor, EditorContent } from '@tiptap/react';
-// import StarterKit from '@tiptap/starter-kit';
-// import Underline from '@tiptap/extension-underline';
-// import Link from '@tiptap/extension-link';
-// import { TextStyle } from '@tiptap/extension-text-style';
-// import { Color } from '@tiptap/extension-color';
-// import Image from '@tiptap/extension-image';
-// import toast from 'react-hot-toast';
-// import { bookingApi } from '../../services/bookingApi';
-
-// interface RichTextEditorProps {
-//   value: string;
-//   onChange: (html: string) => void;
-//   placeholder?: string;
-//   minHeight?: number;
-// }
-
-// const btnBase =
-//   'px-2 h-8 text-xs rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition';
-// const btnActive = 'bg-sky-50 text-sky-600 border-sky-200';
-
-// const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-
-// const RichTextEditor: React.FC<RichTextEditorProps> = ({
-//   value,
-//   onChange,
-//   placeholder = 'Itinerary content and screenshots here...',
-//   minHeight = 220,
-// }) => {
-//   const fileInputRef = useRef<HTMLInputElement>(null);
-
-//   /* --------------------------------------------------------------- */
-//   /* Upload helper — shared by button, paste and drop                 */
-//   /* --------------------------------------------------------------- */
-//   const uploadAndInsert = async (file: File) => {
-//     if (!file.type.startsWith('image/')) {
-//       toast.error('Only image files are allowed');
-//       return;
-//     }
-//     if (file.size > MAX_FILE_SIZE) {
-//       toast.error('Image must be under 5 MB');
-//       return;
-//     }
-
-//     const toastId = toast.loading('Uploading image...');
-//     try {
-//       const res = await bookingApi.uploadItineraryImage(file);
-//       if (res.data.success && res.data.url && editorRef.current) {
-//         editorRef.current
-//           .chain()
-//           .focus()
-//           .setImage({ src: res.data.url })
-//           .run();
-//         toast.success('Image inserted', { id: toastId });
-//       } else {
-//         toast.error('Upload failed', { id: toastId });
-//       }
-//     } catch (err: any) {
-//       toast.error(err?.response?.data?.message || 'Upload failed', { id: toastId });
-//     }
-//   };
-
-//   /* --------------------------------------------------------------- */
-//   /* Editor                                                           */
-//   /* --------------------------------------------------------------- */
-//   const editorRef = useRef<ReturnType<typeof useEditor> | null>(null);
-
-//   const editor = useEditor({
-//     extensions: [
-//       StarterKit.configure({
-//         heading: { levels: [1, 2, 3] },
-//       }),
-//       Underline,
-//       Link.configure({ openOnClick: false, autolink: true }),
-//       TextStyle,
-//       Color,
-//       Image.configure({
-//         inline: false,
-//         allowBase64: false, // force uploads, no giant base64 blobs
-//         HTMLAttributes: {
-//           class: 'rounded-md border border-slate-200 max-w-full h-auto',
-//         },
-//       }),
-//     ],
-//     content: value || '',
-//     onUpdate: ({ editor }) => {
-//       onChange(editor.getHTML());
-//     },
-//     editorProps: {
-//       attributes: {
-//         class:
-//           'prose prose-sm max-w-none focus:outline-none px-3 py-2 text-sm text-slate-700',
-//         style: `min-height: ${minHeight}px`,
-//         'data-placeholder': placeholder,
-//       },
-//       /* -------- Paste: intercept image paste -------- */
-//       handlePaste(view, event) {
-//         const items = Array.from(event.clipboardData?.items || []);
-//         const imageItem = items.find((i) => i.type.startsWith('image/'));
-//         if (imageItem) {
-//           const file = imageItem.getAsFile();
-//           if (file) {
-//             uploadAndInsert(file);
-//             return true;
-//           }
-//         }
-//         return false;
-//       },
-//       /* -------- Drop: intercept image drop -------- */
-//       handleDrop(view, event) {
-//         const file = event.dataTransfer?.files?.[0];
-//         if (file && file.type.startsWith('image/')) {
-//           event.preventDefault();
-//           uploadAndInsert(file);
-//           return true;
-//         }
-//         return false;
-//       },
-//     },
-//   });
-
-//   // Keep a stable reference so uploadAndInsert can access the current editor
-//   React.useEffect(() => {
-//     editorRef.current = editor;
-//   }, [editor]);
-
-//   if (!editor) return null;
-
-//   /* --------------------------------------------------------------- */
-//   /* Toolbar helpers                                                  */
-//   /* --------------------------------------------------------------- */
-//   const setLink = () => {
-//     const previous = editor.getAttributes('link').href;
-//     const url = window.prompt('Enter URL', previous || 'https://');
-//     if (url === null) return;
-//     if (url === '') {
-//       editor.chain().focus().extendMarkRange('link').unsetLink().run();
-//       return;
-//     }
-//     editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-//   };
-
-//   const setColor = (color: string) => {
-//     editor.chain().focus().setColor(color).run();
-//   };
-
-//   const handleImageButton = () => {
-//     fileInputRef.current?.click();
-//   };
-
-//   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-//     const file = e.target.files?.[0];
-//     e.target.value = ''; // allow selecting the same file again
-//     if (file) uploadAndInsert(file);
-//   };
-
-//   /* --------------------------------------------------------------- */
-//   /* Resize selected image                                            */
-//   /* --------------------------------------------------------------- */
-//   const resizeSelectedImage = (deltaPercent: number) => {
-//     const { state, view } = editor;
-//     const { selection } = state;
-//     const node = (selection as any).node;
-
-//     if (!node || node.type.name !== 'image') {
-//       toast.error('Click on an image first to resize it');
-//       return;
-//     }
-
-//     const currentWidth = parseInt(node.attrs.width || '0', 10) || 0;
-//     const fallback =
-//       typeof window !== 'undefined' ? Math.round(window.innerWidth * 0.6) : 600;
-
-//     const baseWidth = currentWidth || fallback;
-//     const nextWidth = Math.max(
-//       80,
-//       Math.min(2000, Math.round(baseWidth * (1 + deltaPercent / 100)))
-//     );
-
-//     editor
-//       .chain()
-//       .focus()
-//       .updateAttributes('image', { width: String(nextWidth) })
-//       .run();
-//   };
-
-//   return (
-//     <div className="w-full border border-slate-300 rounded-lg overflow-hidden bg-white focus-within:ring-2 focus-within:ring-sky-500">
-//       {/* Hidden file input for image upload */}
-//       <input
-//         ref={fileInputRef}
-//         type="file"
-//         accept="image/*"
-//         className="hidden"
-//         onChange={handleFileInputChange}
-//       />
-
-//       {/* Toolbar */}
-//       <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleBold().run()}
-//           className={`${btnBase} ${editor.isActive('bold') ? btnActive : ''} font-bold`}
-//           title="Bold"
-//         >
-//           B
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleItalic().run()}
-//           className={`${btnBase} ${editor.isActive('italic') ? btnActive : ''} italic`}
-//           title="Italic"
-//         >
-//           I
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleUnderline().run()}
-//           className={`${btnBase} ${editor.isActive('underline') ? btnActive : ''} underline`}
-//           title="Underline"
-//         >
-//           U
-//         </button>
-
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleBulletList().run()}
-//           className={`${btnBase} ${editor.isActive('bulletList') ? btnActive : ''}`}
-//           title="Bullet list"
-//         >
-//           • List
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleOrderedList().run()}
-//           className={`${btnBase} ${editor.isActive('orderedList') ? btnActive : ''}`}
-//           title="Numbered list"
-//         >
-//           1. List
-//         </button>
-
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().toggleBlockquote().run()}
-//           className={`${btnBase} ${editor.isActive('blockquote') ? btnActive : ''}`}
-//           title="Quote"
-//         >
-//           ❝
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().setHorizontalRule().run()}
-//           className={btnBase}
-//           title="Horizontal rule"
-//         >
-//           ―
-//         </button>
-
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-
-//         <button
-//           type="button"
-//           onClick={setLink}
-//           className={`${btnBase} ${editor.isActive('link') ? btnActive : ''}`}
-//           title="Link"
-//         >
-//           🔗
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().unsetLink().run()}
-//           className={btnBase}
-//           title="Remove link"
-//         >
-//           ⛓️‍💥
-//         </button>
-
-//         {/* ---------- Image button ---------- */}
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-//         <button
-//           type="button"
-//           onClick={handleImageButton}
-//           className={btnBase}
-//           title="Insert image (from computer)"
-//         >
-//           🖼️ Image
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => resizeSelectedImage(10)}
-//           className={btnBase}
-//           title="Enlarge selected image"
-//         >
-//           +
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => resizeSelectedImage(-10)}
-//           className={btnBase}
-//           title="Shrink selected image"
-//         >
-//           −
-//         </button>
-
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-
-//         <div className="flex items-center gap-1">
-//           {['#0f172a', '#dc2626', '#0284c7', '#16a34a', '#ca8a04'].map((c) => (
-//             <button
-//               key={c}
-//               type="button"
-//               onClick={() => setColor(c)}
-//               className="w-5 h-5 rounded border border-slate-200"
-//               style={{ backgroundColor: c }}
-//               title={`Text color ${c}`}
-//             />
-//           ))}
-//         </div>
-
-//         <span className="w-px h-5 bg-slate-200 mx-1" />
-
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-//           className={btnBase}
-//           title="Clear formatting"
-//         >
-//           Clear
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().undo().run()}
-//           className={btnBase}
-//           title="Undo"
-//         >
-//           ↶
-//         </button>
-//         <button
-//           type="button"
-//           onClick={() => editor.chain().focus().redo().run()}
-//           className={btnBase}
-//           title="Redo"
-//         >
-//           ↷
-//         </button>
-//       </div>
-
-//       {/* Editor area */}
-//       <div className="bg-white">
-//         <EditorContent editor={editor} />
-//       </div>
-
-//       <style>{`
-//         .ProseMirror p.is-editor-empty:first-child::before {
-//           content: attr(data-placeholder);
-//           float: left;
-//           color: #94a3b8;
-//           pointer-events: none;
-//           height: 0;
-//         }
-//         .ProseMirror { min-height: inherit; }
-//         .ProseMirror ul { list-style: disc; padding-left: 1.25rem; }
-//         .ProseMirror ol { list-style: decimal; padding-left: 1.25rem; }
-//         .ProseMirror blockquote {
-//           border-left: 3px solid #cbd5e1; padding-left: 0.75rem; color: #475569;
-//         }
-//         .ProseMirror hr { border-color: #e2e8f0; margin: 0.75rem 0; }
-//         .ProseMirror a { color: #0284c7; text-decoration: underline; }
-//         .ProseMirror img {
-//           max-width: 100%;
-//           height: auto;
-//           border-radius: 6px;
-//           border: 1px solid #e2e8f0;
-//           margin: 8px 0;
-//         }
-//         .ProseMirror img.ProseMirror-selectednode {
-//           outline: 2px solid #0284c7;
-//           outline-offset: 2px;
-//         }
-//       `}</style>
-//     </div>
-//   );
-// };
-
-// export default RichTextEditor;
-
-
-
-
 import React, { useRef, useState } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -410,12 +16,16 @@ interface RichTextEditorProps {
   minHeight?: number;
 }
 
-const btnBase =
-  'px-2 h-8 text-xs rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition';
-const btnActive = 'bg-sky-50 text-sky-600 border-sky-200';
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024; 
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_FILES_PER_BATCH = 10;
+
+const btnBase =
+  'inline-flex items-center justify-center gap-1 px-2 h-8 min-w-8 text-[11px] sm:text-xs font-semibold rounded-md ' +
+  'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300 ' +
+  'active:scale-[0.97] transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:border-slate-200';
+const btnActive = 'bg-sky-50 text-sky-700 border-sky-300 hover:bg-sky-100 hover:text-sky-800 hover:border-sky-400';
+
+const Divider: React.FC = () => <span className="w-px h-5 bg-slate-200 mx-0.5 shrink-0" />;
 
 const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
@@ -523,7 +133,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     editorProps: {
       attributes: {
         class:
-          'prose prose-sm max-w-none focus:outline-none px-3 py-2 text-sm text-slate-700',
+          'prose prose-sm max-w-none focus:outline-none px-3 sm:px-4 py-3 text-sm text-slate-700',
         style: `min-height: ${minHeight}px`,
         'data-placeholder': placeholder,
       },
@@ -621,11 +231,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       const imageUrl = res.data.images?.[0]?.url;
       const selectedNode = editor.state.doc.nodeAt(selectedImagePos);
 
-      if (
-        !res.data.success ||
-        !imageUrl ||
-        selectedNode?.type.name !== 'image'
-      ) {
+      if (!res.data.success || !imageUrl || selectedNode?.type.name !== 'image') {
         toast.error('Image replacement failed');
         return;
       }
@@ -656,12 +262,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       return;
     }
 
-    editor
-      .chain()
-      .focus()
-      .setNodeSelection(selectedImagePos)
-      .deleteSelection()
-      .run();
+    editor.chain().focus().setNodeSelection(selectedImagePos).deleteSelection().run();
   };
 
   /* --------------------------------------------------------------- */
@@ -687,15 +288,11 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       Math.min(2000, Math.round(baseWidth * (1 + deltaPercent / 100)))
     );
 
-    editor
-      .chain()
-      .focus()
-      .updateAttributes('image', { width: String(nextWidth) })
-      .run();
+    editor.chain().focus().updateAttributes('image', { width: String(nextWidth) }).run();
   };
 
   return (
-    <div className="w-full border border-slate-300 rounded-lg overflow-hidden bg-white focus-within:ring-2 focus-within:ring-sky-500">
+    <div className="w-full border border-slate-300 rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-sky-500 focus-within:border-sky-500 transition-shadow">
       <input
         ref={fileInputRef}
         type="file"
@@ -712,194 +309,161 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         onChange={handleReplaceImageChange}
       />
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`${btnBase} ${editor.isActive('bold') ? btnActive : ''} font-bold`}
-          title="Bold"
-        >
-          B
+      {/* ---------- Toolbar ---------- */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50/80 px-2 py-1.5">
+
+        {/* Text styles */}
+        <button type="button" onClick={() => editor.chain().focus().toggleBold().run()}
+          className={`${btnBase} ${editor.isActive('bold') ? btnActive : ''} font-bold`} title="Bold">B</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleItalic().run()}
+          className={`${btnBase} ${editor.isActive('italic') ? btnActive : ''} italic`} title="Italic">I</button>
+        <button type="button" onClick={() => editor.chain().focus().toggleUnderline().run()}
+          className={`${btnBase} ${editor.isActive('underline') ? btnActive : ''} underline`} title="Underline">U</button>
+
+        <Divider />
+
+        {/* Lists */}
+        <button type="button" onClick={() => editor.chain().focus().toggleBulletList().run()}
+          className={`${btnBase} ${editor.isActive('bulletList') ? btnActive : ''}`} title="Bullet list">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h12M8 18h12" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`${btnBase} ${editor.isActive('italic') ? btnActive : ''} italic`}
-          title="Italic"
-        >
-          I
-        </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          className={`${btnBase} ${editor.isActive('underline') ? btnActive : ''} underline`}
-          title="Underline"
-        >
-          U
+        <button type="button" onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          className={`${btnBase} ${editor.isActive('orderedList') ? btnActive : ''}`} title="Numbered list">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+          </svg>
         </button>
 
-        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <Divider />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`${btnBase} ${editor.isActive('bulletList') ? btnActive : ''}`}
-          title="Bullet list"
-        >
-          • List
+        {/* Blocks */}
+        <button type="button" onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          className={`${btnBase} ${editor.isActive('blockquote') ? btnActive : ''}`} title="Quote">
+          <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M7.17 6A5.17 5.17 0 002 11.17V18h6.83v-6.83H5.17A2 2 0 017.17 9V6zm10 0A5.17 5.17 0 0012 11.17V18h6.83v-6.83h-3.66a2 2 0 012-2.17V6z" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={`${btnBase} ${editor.isActive('orderedList') ? btnActive : ''}`}
-          title="Numbered list"
-        >
-          1. List
-        </button>
+        <button type="button" onClick={() => editor.chain().focus().setHorizontalRule().run()}
+          className={btnBase} title="Horizontal rule">―</button>
 
-        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <Divider />
 
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().toggleBlockquote().run()}
-          className={`${btnBase} ${editor.isActive('blockquote') ? btnActive : ''}`}
-          title="Quote"
-        >
-          ❝
+        {/* Links */}
+        <button type="button" onClick={setLink}
+          className={`${btnBase} ${editor.isActive('link') ? btnActive : ''}`} title="Add link">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().setHorizontalRule().run()}
-          className={btnBase}
-          title="Horizontal rule"
-        >
-          ―
+        <button type="button" onClick={() => editor.chain().focus().unsetLink().run()}
+          className={btnBase} title="Remove link">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101M3 3l18 18" />
+          </svg>
         </button>
 
-        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <Divider />
 
-        <button
-          type="button"
-          onClick={setLink}
-          className={`${btnBase} ${editor.isActive('link') ? btnActive : ''}`}
-          title="Link"
-        >
-          🔗
+        {/* Images */}
+        <button type="button" onClick={handleImageButton} className={btnBase} title="Insert image(s) from computer">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M14 8h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span className="hidden sm:inline">Image</span>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().unsetLink().run()}
-          className={btnBase}
-          title="Remove link"
-        >
-          ⛓️‍💥
+        <button type="button" onClick={() => resizeSelectedImage(10)} className={btnBase} title="Enlarge selected image">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+          </svg>
         </button>
-
-        {/* ---------- Image button ---------- */}
-        <span className="w-px h-5 bg-slate-200 mx-1" />
-        <button
-          type="button"
-          onClick={handleImageButton}
-          className={btnBase}
-          title="Insert image(s) from computer"
-        >
-          🖼️ Image
+        <button type="button" onClick={() => resizeSelectedImage(-10)} className={btnBase} title="Shrink selected image">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => resizeSelectedImage(10)}
-          className={btnBase}
-          title="Enlarge selected image"
-        >
-          +
+        <button type="button" onClick={handleReplaceImage} className={btnBase}
+          title="Replace selected image" disabled={selectedImagePos === null}>
+          <span className="hidden sm:inline">Replace</span>
+          <svg className="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => resizeSelectedImage(-10)}
-          className={btnBase}
-          title="Shrink selected image"
-        >
-          −
+        <button type="button" onClick={handleDeleteImage} className={btnBase}
+          title="Delete selected image" disabled={selectedImagePos === null}>
+          <span className="hidden sm:inline">Delete</span>
+          <svg className="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
         </button>
 
-        <button
-          type="button"
-          onClick={handleReplaceImage}
-          className={btnBase}
-          title="Replace selected image"
-          disabled={selectedImagePos === null}
-        >
-          Replace
-        </button>
-        <button
-          type="button"
-          onClick={handleDeleteImage}
-          className={btnBase}
-          title="Delete selected image"
-          disabled={selectedImagePos === null}
-        >
-          Delete
-        </button>
+        <Divider />
 
-        <span className="w-px h-5 bg-slate-200 mx-1" />
-
+        {/* Colors */}
         <div className="flex items-center gap-1">
           {['#0f172a', '#dc2626', '#0284c7', '#16a34a', '#ca8a04'].map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              className="w-5 h-5 rounded border border-slate-200"
+              className="w-5 h-5 rounded-md border border-slate-200 hover:scale-110 hover:border-slate-400 active:scale-95 transition-transform"
               style={{ backgroundColor: c }}
               title={`Text color ${c}`}
             />
           ))}
         </div>
 
-        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <Divider />
 
-        <button
-          type="button"
+        {/* Misc */}
+        <button type="button"
           onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-          className={btnBase}
-          title="Clear formatting"
-        >
-          Clear
+          className={btnBase} title="Clear formatting">
+          <span className="hidden sm:inline">Clear</span>
+          <svg className="w-3.5 h-3.5 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().undo().run()}
-          className={btnBase}
-          title="Undo"
-        >
-          ↶
+        <button type="button" onClick={() => editor.chain().focus().undo().run()} className={btnBase} title="Undo">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
         </button>
-        <button
-          type="button"
-          onClick={() => editor.chain().focus().redo().run()}
-          className={btnBase}
-          title="Redo"
-        >
-          ↷
+        <button type="button" onClick={() => editor.chain().focus().redo().run()} className={btnBase} title="Redo">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M21 10H11a8 8 0 00-8 8v2m18-10l-6 6m6-6l-6-6" />
+          </svg>
         </button>
       </div>
 
-      {/* Editor area */}
+      {/* ---------- Editor area ---------- */}
       <div className="bg-white relative">
         <EditorContent editor={editor} />
 
         {/* Upload / Replace loading overlay */}
         {isUploading && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/70 backdrop-blur-[1px] cursor-wait">
-            <div className="flex flex-col items-center gap-3 px-6 py-4 rounded-lg bg-white shadow-lg border border-slate-200">
-              <div className="w-7 h-7 border-4 border-sky-600 border-t-transparent rounded-full animate-spin" />
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/75 backdrop-blur-[2px] cursor-wait">
+            <div className="flex flex-col items-center gap-3 px-6 py-5 rounded-xl bg-white shadow-xl border border-slate-200">
+              <svg className="w-8 h-8 animate-spin text-sky-600" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
               <p className="text-sm font-semibold text-slate-700">
                 {uploadMessage || 'Processing…'}
               </p>
-              <p className="text-xs text-slate-500">
-                Please wait, do not close this page.
-              </p>
+              <p className="text-xs text-slate-500">Please wait, do not close this page.</p>
             </div>
           </div>
         )}
@@ -931,6 +495,13 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           border: 1px solid #e2e8f0;
           margin: 8px 6px;
           box-sizing: border-box;
+        }
+        @media (max-width: 640px) {
+          .ProseMirror img {
+            width: 100%;
+            max-width: 100%;
+            margin: 8px 0;
+          }
         }
         .ProseMirror img.ProseMirror-selectednode {
           outline: 2px solid #0284c7;

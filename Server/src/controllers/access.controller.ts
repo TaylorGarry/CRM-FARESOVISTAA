@@ -23,9 +23,17 @@ export const listRoles = async (_req: AuthRequest, res: Response) => {
   res.json({ success: true, data });
 };
 
+export const listDeletedRoles = async (_req: AuthRequest, res: Response) => {
+  const roles = await Role.find({ delete_status: 'True' })
+    .sort({ delete_date: -1, role_id: 1 })
+    .select('-__v');
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ success: true, data: roles, count: roles.length });
+};
+
 export const createRole = async (req: AuthRequest, res: Response) => {
   try {
-    const roleName = String(req.body.role_name || '').trim();
+    const roleName = String(req.body.role_name || '').trim().toUpperCase();
     const departmentRole = String(req.body.department_role || '').trim();
     const status = req.body.status || 'Enabled';
     if (!roleName || !departmentRole) return res.status(400).json({ success: false, message: 'Role name and department role are required' });
@@ -41,7 +49,7 @@ export const updateRole = async (req: AuthRequest, res: Response) => {
     const roleId = id(String(req.params.id));
     if (!Number.isInteger(roleId)) return res.status(400).json({ success: false, message: 'Invalid role id' });
 
-    const roleName = String(req.body.role_name || '').trim();
+    const roleName = String(req.body.role_name || '').trim().toUpperCase();
     const departmentRole = String(req.body.department_role || '').trim();
     const status = req.body.status;
     if (!roleName || !departmentRole) return res.status(400).json({ success: false, message: 'Role name and department role are required' });
@@ -73,6 +81,29 @@ export const deleteRole = async (req: AuthRequest, res: Response) => {
   const role = await Role.findOneAndUpdate({ role_id: id(String(req.params.id)), delete_status: 'False' }, { delete_status: 'True', delete_by: actor(req), delete_date: new Date() }, { new: true });
   if (!role) return res.status(404).json({ success: false, message: 'Role not found' });
   res.json({ success: true, message: 'Role deleted successfully' });
+};
+
+export const restoreRole = async (req: AuthRequest, res: Response) => {
+  const roleId = id(String(req.params.id));
+  const deletedRole = await Role.findOne({ role_id: roleId, delete_status: 'True' });
+  if (!deletedRole) return res.status(404).json({ success: false, message: 'Deleted role not found' });
+
+  const duplicate = await Role.findOne({
+    role_id: { $ne: roleId },
+    role_name: deletedRole.role_name,
+    delete_status: { $ne: 'True' }
+  });
+  if (duplicate) {
+    return res.status(409).json({ success: false, message: 'An active role already uses this name. Rename that role before retrieving this one.' });
+  }
+
+  const role = await Role.findOneAndUpdate(
+    { role_id: roleId, delete_status: 'True' },
+    { delete_status: 'False', update_by: actor(req) },
+    { new: true }
+  ).select('-__v');
+  if (!role) return res.status(404).json({ success: false, message: 'Deleted role not found' });
+  res.json({ success: true, message: 'Role restored successfully', data: role });
 };
 
 export const listModules = async (_req: AuthRequest, res: Response) => {
@@ -122,5 +153,36 @@ export const togglePermissionStatus = async (req: AuthRequest, res: Response) =>
     return res.json({ success: true, message: 'Role permission status updated', data: permission });
   } catch {
     return res.status(500).json({ success: false, message: 'Failed to update permission status' });
+  }
+};
+
+export const revokeRolePermissions = async (req: AuthRequest, res: Response) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid role permission id' });
+    }
+
+    const permission = await RolePermission.findOne({ _id: req.params.id, delete_status: 'False' });
+    if (!permission) return res.status(404).json({ success: false, message: 'Role permissions not found' });
+
+    const result = await RolePermission.updateMany(
+      { roleper_roleid: permission.roleper_roleid, delete_status: 'False' },
+      {
+        $set: {
+          delete_status: 'True',
+          delete_by: actor(req),
+          delete_date: new Date(),
+          update_by: actor(req)
+        }
+      }
+    );
+
+    return res.json({
+      success: true,
+      message: 'All permissions revoked from the role',
+      data: { roleper_roleid: permission.roleper_roleid, revokedCount: result.modifiedCount }
+    });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to revoke role permissions' });
   }
 };

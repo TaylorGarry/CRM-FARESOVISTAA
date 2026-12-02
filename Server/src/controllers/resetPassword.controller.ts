@@ -9,7 +9,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 
     // PHP: Check if passwords match
     if (new_password !== confirm_password) {
-      res.redirect(`/reset-password?code=${code}&type=${type}&error=Passwords do not match`);
+      res.status(400).json({ success: false, message: 'Passwords do not match' });
       return;
     }
 
@@ -19,7 +19,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
       const admin = await AdminSetting.findOne({ code: code });
       
       if (!admin) {
-        res.redirect('/reset-password-error');
+        res.status(400).json({ success: false, message: 'This reset link is invalid or has already been used. Request a new one.' });
         return;
       }
 
@@ -32,14 +32,14 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
         }
       );
 
-      res.redirect('/login?reset=success');
+      res.status(200).json({ success: true, message: 'Password reset successfully' });
       return;
     } else {
       // PHP: Regular User - UPDATE tbl_users SET user_password='$new_password' WHERE code='$code'
       const user = await User.findOne({ code: code });
       
       if (!user) {
-        res.redirect('/reset-password-error');
+        res.status(400).json({ success: false, message: 'This reset link is invalid or has already been used. Request a new one.' });
         return;
       }
 
@@ -51,13 +51,13 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
         }
       );
 
-      res.redirect('/login?reset=success');
+      res.status(200).json({ success: true, message: 'Password reset successfully' });
       return;
     }
 
   } catch (error) {
     console.error('Reset password error:', error);
-    res.redirect('/reset-password-error');
+    res.status(500).json({ success: false, message: 'Unable to reset the password right now. Please try again.' });
   }
 };
 
@@ -68,7 +68,7 @@ export const showResetPasswordForm = async (req: Request, res: Response): Promis
     const type = typeof req.query.type === 'string' ? req.query.type : '';
 
     if (!code || !type) {
-      res.redirect('/login');
+      res.status(400).json({ success: false, message: 'Reset link is missing required information' });
       return;
     }
 
@@ -76,13 +76,13 @@ export const showResetPasswordForm = async (req: Request, res: Response): Promis
     if (type === '1') {
       const admin = await AdminSetting.findOne({ code: code });
       if (!admin) {
-        res.redirect('/login');
+        res.status(400).json({ success: false, message: 'This reset link is invalid or has already been used. Request a new one.' });
         return;
       }
     } else {
       const user = await User.findOne({ code: code });
       if (!user) {
-        res.redirect('/login');
+        res.status(400).json({ success: false, message: 'This reset link is invalid or has already been used. Request a new one.' });
         return;
       }
     }
@@ -96,6 +96,6 @@ export const showResetPasswordForm = async (req: Request, res: Response): Promis
 
   } catch (error) {
     console.error('Show reset form error:', error);
-    res.redirect('/login');
+    res.status(500).json({ success: false, message: 'Unable to validate the reset link right now. Please try again.' });
   }
 };

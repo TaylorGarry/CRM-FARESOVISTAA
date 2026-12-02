@@ -94,6 +94,7 @@ const BookingsList: React.FC = () => {
 
   const [deleteTarget, setDeleteTarget] = useState<BookingRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
 
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
@@ -151,9 +152,7 @@ const BookingsList: React.FC = () => {
     const fetchActiveUsers = async () => {
       try {
         setUsersLoading(true);
-
         const users = await api.listActiveUsers();
-
         setActiveUsers(users);
       } catch (error) {
         console.error('Failed to fetch active users:', error);
@@ -172,14 +171,8 @@ const BookingsList: React.FC = () => {
   const firstVisible = total ? (currentPage - 1) * perPage + 1 : 0;
   const lastVisible = Math.min(currentPage * perPage, total);
 
-  const updateFilter = (
-    key: keyof BookingFilters,
-    value: string
-  ) => {
-    setFilters((previous) => ({
-      ...previous,
-      [key]: value,
-    }));
+  const updateFilter = (key: keyof BookingFilters, value: string) => {
+    setFilters((previous) => ({ ...previous, [key]: value }));
   };
 
   const applyFilters = () => {
@@ -224,66 +217,60 @@ const BookingsList: React.FC = () => {
   };
 
   const columns = [
-     {
+    {
       key: 'add_date',
       label: 'Add Date',
-      render: (v: string) =>(
+      render: (v: string) => (
         <span className="font-semibold text-slate-800">
           {v ? new Date(v).toLocaleDateString() : '-'}
         </span>
-      )
+      ),
     },
     {
       key: 'pnr',
       label: 'PNR',
       render: (v: string) => (
-        <span className="font-semibold text-slate-800">
-          {v || '-'}
-        </span>
+        <span className="font-mono font-semibold text-slate-800">{v || '-'}</span>
       ),
     },
-     {
+    {
       key: 'customer_name',
       label: 'Customer',
       render: (v: string) => (
-        <span className="font-medium text-slate-800">
-          {v || '-'}
-        </span>
+        <span className="font-medium text-slate-800">{v || '-'}</span>
       ),
     },
     {
       key: 'add_by',
       label: 'Add By',
       render: (v: string) => (
-        <span className="font-medium text-slate-800">
-          {v || '-'}
-        </span>
+        <span className="font-medium text-slate-800">{v || '-'}</span>
       ),
     },
     {
       key: 'assign_by',
       label: 'Assign By',
-      render: (v: string) => <span className= "font-medium text-slate-700">{v || 'N/A'}</span>,
+      render: (v: string) => <span className="font-medium text-slate-700">{v || 'N/A'}</span>,
     },
     {
       key: 'assign_to',
       label: 'Assign To',
-      render: (v: string) => <span className=" font-medium text-slate-700">{v || 'N/A'}</span>,
+      render: (v: string) => <span className="font-medium text-slate-700">{v || 'N/A'}</span>,
     },
     {
       key: 'departure_date',
       label: 'Departure',
-      render: (v: string) =>(
+      render: (v: string) => (
         <span className="font-semibold text-slate-800">
           {v ? new Date(v).toLocaleDateString() : '-'}
         </span>
-      )
+      ),
     },
-     {
+    {
       key: 'booking_status',
       label: 'Status',
       render: (v: string) => (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
           {v || '-'}
         </span>
       ),
@@ -292,7 +279,20 @@ const BookingsList: React.FC = () => {
       key: 'cca_status',
       label: 'CCA Status',
       render: (v: string) => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${v === 'DONE' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : v === 'SENT' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>
+        <span
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+            v === 'DONE'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : v === 'SENT'
+                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                : 'bg-slate-50 text-slate-500 border-slate-200'
+          }`}
+        >
+          <span
+            className={`inline-block w-1.5 h-1.5 rounded-full ${
+              v === 'DONE' ? 'bg-emerald-500' : v === 'SENT' ? 'bg-amber-500' : 'bg-slate-400'
+            }`}
+          />
           {v || 'NOT SENT'}
         </span>
       ),
@@ -301,184 +301,214 @@ const BookingsList: React.FC = () => {
       key: 'total_amount',
       label: 'Total',
       render: (v: number) => (
-        <span className="font-medium text-slate-700">
-          {Number(v || 0).toFixed(2)}
-        </span>
+        <span className="font-medium text-slate-700">{Number(v || 0).toFixed(2)}</span>
       ),
     },
   ];
 
   const actions = (record: BookingRecord) => (
-  <div className="relative flex justify-end group">
-    {/* Trigger — always visible, compact */}
-    <button
-      type="button"
-      className="text-slate-500 hover:text-slate-800 transition p-1 rounded-full hover:bg-slate-100"
-      title="Actions"
-      aria-label="Actions"
-    >
-      <svg
-        className="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
-        />
-      </svg>
-    </button>
-
-    {/* Popover — appears above the row, does NOT affect table layout */}
-    <div
-      className="
-        absolute right-0 bottom-full mb-2 z-50
-        flex items-center gap-2
-        px-3 py-2 rounded-lg
-        bg-white border border-slate-200 shadow-lg
-        whitespace-nowrap
-        opacity-0 invisible translate-y-1
-        group-hover:opacity-100 group-hover:visible group-hover:translate-y-0
-        transition-all duration-200 ease-out
-      "
-    >
-      {/* View — eye */}
+    <div className="relative flex justify-end">
+      {/* Trigger — always visible, compact */}
       <button
         type="button"
-        onClick={() => navigate(`/bookings/view/${record._id}`)}
-        className="text-slate-600 hover:text-sky-700 transition"
-        title="View"
+        onClick={() => setOpenActionId((current) => current === record._id ? null : record._id)}
+        className="text-slate-500 hover:text-slate-800 transition p-1 rounded-full hover:bg-slate-100"
+        title="Actions"
+        aria-label="Actions"
+        aria-expanded={openActionId === record._id}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"
+          />
         </svg>
       </button>
 
-      {/* CCA */}
-      <button
-        type="button"
-        onClick={() => navigate(`/bookings/${record._id}/cca`)}
-        className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
-        title="CCA"
+      {/* Popover — appears above the row, does NOT affect table layout */}
+      {openActionId === record._id && <div
+        onClick={() => setOpenActionId(null)}
+        className="
+          absolute right-0 bottom-full mb-2 z-50
+          flex items-center gap-2
+          px-3 py-2 rounded-lg
+          bg-white border border-slate-200 shadow-lg
+          whitespace-nowrap
+        "
       >
-        CCA
-      </button>
+        {/* View — eye */}
+        <button
+          type="button"
+          onClick={() => navigate(`/bookings/view/${record._id}`)}
+          className="text-slate-600 hover:text-sky-700 transition"
+          title="View"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        </button>
 
-      {/* Ticketing */}
-      <button
-        type="button"
-        className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
-        title="Ticketing"
-      >
-        Ticketing
-      </button>
+        {/* CCA */}
+        <button
+          type="button"
+          onClick={() => navigate(`/bookings/${record._id}/cca`)}
+          className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
+          title="CCA"
+        >
+          CCA
+        </button>
 
-      {/* Assign */}
-      <button
-        type="button"
-        onClick={() => navigate(`/bookings/assign/${record._id}`)}
-        className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
-        title="Assign"
-      >
-        Assign
-      </button>
+        {/* Ticketing */}
+        <button
+          type="button"
+          className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
+          title="Ticketing"
+        >
+          Ticketing
+        </button>
 
-      {/* Email — envelope */}
-      <button
-        type="button"
-        className="text-slate-600 hover:text-sky-700 transition"
-        title="Email"
-      >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-        </svg>
-      </button>
+        {/* Assign */}
+        <button
+          type="button"
+          onClick={() => navigate(`/bookings/assign/${record._id}`)}
+          className="px-1.5 py-0.5 text-[11px] font-semibold rounded text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition"
+          title="Assign"
+        >
+          Assign
+        </button>
 
-      {/* Divider */}
-      <span className="w-px h-4 bg-slate-200" />
+        {/* Email — envelope */}
+        <button
+          type="button"
+          className="text-slate-600 hover:text-sky-700 transition"
+          title="Email"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </button>
 
-      {/* Edit */}
-      <button
-        onClick={() => navigate(`/bookings/edit/${record._id}`)}
-        className="text-sky-600 hover:text-sky-800 transition"
-        title="Edit"
-      >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-        </svg>
-      </button>
+        {/* Divider */}
+        <span className="w-px h-4 bg-slate-200" />
 
-      {/* Delete */}
-      <button
-        onClick={() => openDeleteModal(record)}
-        className="text-red-600 hover:text-red-800 transition"
-        title="Delete"
-      >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-        </svg>
-      </button>
+        {/* Edit */}
+        <button
+          onClick={() => navigate(`/bookings/edit/${record._id}`)}
+          className="text-sky-600 hover:text-sky-800 transition"
+          title="Edit"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+        </button>
+
+        {/* Delete */}
+        <button
+          onClick={() => openDeleteModal(record)}
+          className="text-red-600 hover:text-red-800 transition"
+          title="Delete"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      </div>}
     </div>
-  </div>
-);
+  );
+
+  const inputCls =
+    'w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
+    'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors';
+  const filterLabelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
 
   return (
-    <div className="px-2 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <h1 className="text-2xl font-bold text-slate-800">
-          All Bookings
-        </h1>
+    <div className="px-4 sm:px-6 py-4 sm:py-6">
+      {/* ---------- Page header ---------- */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white p-4 sm:p-6 mb-5 shadow-md">
+        <div className="pointer-events-none absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute right-10 top-16 w-24 h-24 rounded-full bg-white/10" />
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 border border-white/20 shrink-0">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                  d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-bold leading-tight">All Bookings</h1>
+              <p className="text-[12px] sm:text-sm text-white/80 mt-0.5">
+                Manage flight bookings and assignments
+              </p>
+            </div>
+          </div>
+
+          <span className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-semibold">
+            <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300" />
+            {total} {total === 1 ? 'booking' : 'bookings'}
+          </span>
+        </div>
+      </div>
+
+      {/* ---------- Toolbar ---------- */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 mb-4">
+        <div className="relative flex-1 min-w-0">
+          <svg
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+              d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+          </svg>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search PNR, customer, email..."
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 w-64"
+            className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400
+                       focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors"
           />
+        </div>
 
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setIsFilterOpen((previous) => !previous)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-50 transition"
+            className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 bg-white border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg
+                       hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 active:scale-[0.98] transition-all flex-1 sm:flex-initial"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M3 4h18M6 12h12M10 20h4"
-              />
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M6 12h12M10 20h4" />
             </svg>
-
             {isFilterOpen ? 'Hide Filters' : 'Filters'}
           </button>
 
           <button
             onClick={() => navigate('/bookings/new')}
-            className="px-4 py-2 bg-sky-600 text-white text-sm font-medium rounded-lg hover:bg-sky-700 transition"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 text-sm font-semibold text-white
+                       bg-gradient-to-r from-sky-600 to-blue-600 rounded-lg shadow-sm
+                       hover:from-sky-700 hover:to-blue-700 hover:shadow-md active:scale-[0.98] transition-all
+                       flex-1 sm:flex-initial"
           >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+            </svg>
             Add New
           </button>
         </div>
       </div>
 
-      {/* Animated Filter Panel */}
+      {/* ---------- Animated Filter Panel ---------- */}
       <div
         className={`overflow-hidden transition-all ease-in-out ${
           isFilterOpen
@@ -486,182 +516,167 @@ const BookingsList: React.FC = () => {
             : 'max-h-0 opacity-0 mb-0 duration-500'
         }`}
       >
-        <div className="bg-white border border-slate-200 rounded-lg p-5">
-          <h2 className="text-sm font-medium text-slate-800 mb-5">
-            Advance Search
-          </h2>
+        <div className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            {/* PNR */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                Pnr
-              </label>
-
-              <input
-                type="text"
-                value={filters.pnr}
-                onChange={(e) => updateFilter('pnr', e.target.value)}
-                placeholder="Search by pnr"
-                className="w-full h-9.5 px-2 text-sm border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
+          <div className="p-4 sm:p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M3 4h18M6 12h12M10 20h4" />
+                </svg>
+              </span>
+              <h2 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">
+                Advance Search
+              </h2>
             </div>
 
-            {/* Customer Name */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                Customer name
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {/* PNR */}
+              <div>
+                <label className={filterLabelCls}>PNR</label>
+                <input
+                  type="text"
+                  value={filters.pnr}
+                  onChange={(e) => updateFilter('pnr', e.target.value)}
+                  placeholder="Search by pnr"
+                  className={inputCls}
+                />
+              </div>
 
-              <input
-                type="text"
-                value={filters.customer_name}
-                onChange={(e) =>
-                  updateFilter('customer_name', e.target.value)
-                }
-                placeholder="Search by name"
-                className="w-full h-9.5 px-2 text-sm border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
+              {/* Customer Name */}
+              <div>
+                <label className={filterLabelCls}>Customer Name</label>
+                <input
+                  type="text"
+                  value={filters.customer_name}
+                  onChange={(e) => updateFilter('customer_name', e.target.value)}
+                  placeholder="Search by name"
+                  className={inputCls}
+                />
+              </div>
 
-            {/* Phone */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                Phone
-              </label>
+              {/* Phone */}
+              <div>
+                <label className={filterLabelCls}>Phone</label>
+                <input
+                  type="text"
+                  value={filters.phone}
+                  onChange={(e) => updateFilter('phone', e.target.value)}
+                  placeholder="Search by phone"
+                  className={inputCls}
+                />
+              </div>
 
-              <input
-                type="text"
-                value={filters.phone}
-                onChange={(e) => updateFilter('phone', e.target.value)}
-                placeholder="Search by phone"
-                className="w-full h-9.5 px-2 text-sm border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
+              {/* Email */}
+              <div>
+                <label className={filterLabelCls}>Email</label>
+                <input
+                  type="email"
+                  value={filters.email}
+                  onChange={(e) => updateFilter('email', e.target.value)}
+                  placeholder="Search by email"
+                  className={inputCls}
+                />
+              </div>
 
-            {/* Email */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                Email
-              </label>
-
-              <input
-                type="email"
-                value={filters.email}
-                onChange={(e) => updateFilter('email', e.target.value)}
-                placeholder="Search by email"
-                className="w-full h-9.5 px-2 text-sm border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
-
-            {/* User Agent */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                <span className="text-red-600">*</span>
-                Select user agent
-              </label>
-
-              <select
-                value={filters.user_agent}
-                onChange={(e) =>
-                  updateFilter('user_agent', e.target.value)
-                }
-                disabled={usersLoading}
-                className="w-full h-9.5 px-2 text-sm text-slate-700 bg-white border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
-              >
-                <option value="">
-                  {usersLoading ? 'Loading users...' : 'Select All Agent'}
-                </option>
-
-                {activeUsers.map((user) => (
-                  <option
-                    key={user.user_id}
-                    value={user.user_login}
-                  >
-                    {user.user_name}
+              {/* User Agent */}
+              <div>
+                <label className={filterLabelCls}>
+                  <span className="text-red-500">*</span> Select User Agent
+                </label>
+                <select
+                  value={filters.user_agent}
+                  onChange={(e) => updateFilter('user_agent', e.target.value)}
+                  disabled={usersLoading}
+                  className={`${inputCls} disabled:bg-slate-50 disabled:cursor-not-allowed`}
+                >
+                  <option value="">
+                    {usersLoading ? 'Loading users...' : 'Select All Agent'}
                   </option>
-                ))}
-              </select>
+                  {activeUsers.map((user) => (
+                    <option key={user.user_id} value={user.user_login}>
+                      {user.user_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Booking Status */}
+              <div>
+                <label className={filterLabelCls}>Booking Status</label>
+                <select
+                  value={filters.booking_status}
+                  onChange={(e) => updateFilter('booking_status', e.target.value)}
+                  className={inputCls}
+                >
+                  <option value="">Select Status</option>
+                  {BOOKING_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* From Date */}
+              <div>
+                <label className={filterLabelCls}>
+                  <span className="text-red-500">*</span> From Date
+                </label>
+                <input
+                  type="date"
+                  value={filters.from_date}
+                  onChange={(e) => updateFilter('from_date', e.target.value)}
+                  placeholder="From Date"
+                  className={inputCls}
+                />
+              </div>
+
+              {/* To Date */}
+              <div>
+                <label className={filterLabelCls}>
+                  <span className="text-red-500">*</span> To Date
+                </label>
+                <input
+                  type="date"
+                  value={filters.to_date}
+                  onChange={(e) => updateFilter('to_date', e.target.value)}
+                  placeholder="To Date"
+                  className={inputCls}
+                />
+              </div>
             </div>
 
-            {/* Booking Status */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                BOOKING STATUS
-              </label>
-
-              <select
-                value={filters.booking_status}
-                onChange={(e) =>
-                  updateFilter('booking_status', e.target.value)
-                }
-                className="w-full h-9.5 px-2 text-sm text-slate-700 bg-white border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 mt-5 pt-4 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-slate-700 border border-slate-300 rounded-lg bg-white hover:bg-slate-50 active:scale-[0.98] transition-all"
               >
-                <option value="">Select Status</option>
+                Clear
+              </button>
 
-                {BOOKING_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
+              <button
+                type="button"
+                onClick={applyFilters}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 text-sm font-semibold text-white
+                           bg-gradient-to-r from-sky-600 to-blue-600 rounded-lg shadow-sm
+                           hover:from-sky-700 hover:to-blue-700 active:scale-[0.98] transition-all"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+                </svg>
+                Search
+              </button>
             </div>
-
-            {/* From Date */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                <span className="text-red-600">*</span>From Date
-              </label>
-
-              <input
-                type="date"
-                value={filters.from_date}
-                onChange={(e) =>
-                  updateFilter('from_date', e.target.value)
-                }
-                placeholder="From Date"
-                className="w-full h-9.5 px-2 text-sm text-slate-700 border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
-
-            {/* To Date */}
-            <div>
-              <label className="block text-[13px] font-medium text-slate-700 mb-1.5">
-                <span className="text-red-600">*</span>To Date
-              </label>
-
-              <input
-                type="date"
-                value={filters.to_date}
-                onChange={(e) =>
-                  updateFilter('to_date', e.target.value)
-                }
-                placeholder="To Date"
-                className="w-full h-9.5 px-2 text-sm text-slate-700 border border-slate-300 rounded-none focus:outline-none focus:ring-1 focus:ring-sky-500"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 mt-5 pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 transition"
-            >
-              Clear
-            </button>
-
-            <button
-              type="button"
-              onClick={applyFilters}
-              className="px-4 py-2 text-sm font-medium text-white bg-sky-600 rounded-lg hover:bg-sky-700 transition"
-            >
-              Search
-            </button>
           </div>
         </div>
       </div>
 
+      {/* ---------- Table ---------- */}
       <div className="relative">
         <div className={loading && hasLoaded ? 'opacity-60 transition-opacity duration-200' : 'transition-opacity duration-200'}>
           <MasterTable
@@ -674,33 +689,33 @@ const BookingsList: React.FC = () => {
         </div>
         {loading && hasLoaded && (
           <div className="absolute inset-0 flex items-start justify-center pt-8 pointer-events-none">
-            <span className="rounded-full bg-white/95 border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-500 shadow-sm">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/95 border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-500 shadow-sm">
+              <svg className="w-3 h-3 animate-spin text-sky-600" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+              </svg>
               Updating...
             </span>
           </div>
         )}
       </div>
 
+      {/* ---------- Pagination ---------- */}
       {!loading && total > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 px-4 py-3 bg-white border border-slate-200 rounded-lg mt-4">
-          <div className="text-[13px] text-slate-500">
+        <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 px-4 py-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+          <div className="text-[12px] sm:text-[13px] text-slate-500">
             Showing{' '}
-            <span className="font-medium text-slate-700">
-              {firstVisible}
-            </span>{' '}
+            <span className="font-semibold text-slate-700">{firstVisible}</span>{' '}
             to{' '}
-            <span className="font-medium text-slate-700">
-              {lastVisible}
-            </span>{' '}
+            <span className="font-semibold text-slate-700">{lastVisible}</span>{' '}
             of{' '}
-            <span className="font-medium text-slate-700">
-              {total}
-            </span>{' '}
+            <span className="font-semibold text-slate-700">{total}</span>{' '}
             records
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -709,17 +724,19 @@ const BookingsList: React.FC = () => {
                   fetchData(nextPage, perPage, search, filters);
                 }}
                 disabled={currentPage === 1}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Previous
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                </svg>
+                <span className="hidden sm:inline">Previous</span>
               </button>
 
-              <button
-                type="button"
-                className="min-w-8.5 h-8 px-3 rounded-md bg-sky-500 text-white text-[13px] font-semibold"
-              >
+              <span className="inline-flex items-center justify-center min-w-8 h-8 px-2.5 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 text-white text-[12px] font-bold mx-1">
                 {currentPage}
-              </button>
+              </span>
 
               <button
                 type="button"
@@ -729,17 +746,19 @@ const BookingsList: React.FC = () => {
                   fetchData(nextPage, perPage, search, filters);
                 }}
                 disabled={currentPage === pageCount}
-                className="px-3 py-1.5 text-[13px] text-slate-500 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[13px] font-medium text-slate-600 rounded-lg border border-slate-200
+                           hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition-colors
+                           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-slate-200 disabled:hover:text-slate-600"
               >
-                Next
+                <span className="hidden sm:inline">Next</span>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+                </svg>
               </button>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[13px] text-slate-500">
-                Rows:
-              </span>
-
+              <span className="text-[13px] text-slate-500">Rows:</span>
               <select
                 value={perPage}
                 onChange={(e) => {
@@ -748,9 +767,10 @@ const BookingsList: React.FC = () => {
                   setPage(1);
                   fetchData(1, nextLimit, search, filters);
                 }}
-                className="pl-3 pr-8 py-1.5 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="pl-2.5 pr-7 py-1.5 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg
+                           hover:bg-sky-50 hover:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-500 transition-colors"
               >
-                {[5,10, 25, 50, 100].map((size) => (
+                {[5, 10, 25, 50, 100].map((size) => (
                   <option key={size} value={size}>
                     {size}
                   </option>
@@ -761,37 +781,49 @@ const BookingsList: React.FC = () => {
         </div>
       )}
 
+      {/* ---------- Delete Modal ---------- */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm px-4"
           onClick={closeDeleteModal}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6"
+            className="w-full max-w-md bg-white rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-slate-800 mb-2">
-              Delete Booking
-            </h3>
+            {/* Danger-styled header */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-red-500 via-red-600 to-rose-700 text-white p-4 sm:p-5">
+              <div className="pointer-events-none absolute -right-8 -top-8 w-28 h-28 rounded-full bg-white/10" />
+              <div className="relative flex items-start gap-3">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white/15 border border-white/25 shrink-0">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M12 9v2m0 4h.01M4.293 15.293A1 1 0 014 14.586V6a2 2 0 012-2h12a2 2 0 012 2v8.586a1 1 0 01-.293.707l-6 6a1 1 0 01-1.414 0l-6-6z" />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold leading-tight">Delete Booking</h3>
+                  <p className="text-[12px] text-white/80 mt-0.5">This action cannot be undone</p>
+                </div>
+              </div>
+            </div>
 
-            <p className="text-sm text-slate-500 mb-6">
-              Are you sure you want to delete booking{' '}
-              <span className="font-medium text-slate-700">
-                {deleteTarget.pnr}
-              </span>{' '}
-              for{' '}
-              <span className="font-medium text-slate-700">
-                {deleteTarget.customer_name}
-              </span>
-              ?
-            </p>
+            <div className="p-4 sm:p-5">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Are you sure you want to delete booking{' '}
+                <span className="font-mono font-semibold text-slate-800">{deleteTarget.pnr}</span>{' '}
+                for{' '}
+                <span className="font-semibold text-slate-800">{deleteTarget.customer_name}</span>
+                ?
+              </p>
+            </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/70">
               <button
                 type="button"
                 onClick={closeDeleteModal}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-2 rounded-lg border border-slate-300 text-slate-700 bg-white text-sm font-semibold hover:bg-slate-50 active:scale-[0.98] transition-all disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -800,9 +832,21 @@ const BookingsList: React.FC = () => {
                 type="button"
                 onClick={confirmDelete}
                 disabled={isDeleting}
-                className="px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg bg-red-600 text-white text-sm font-semibold
+                           hover:bg-red-700 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isDeleting ? 'Deleting...' : 'Confirm'}
+                {isDeleting ? (
+                  <>
+                    <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Deleting...
+                  </>
+                ) : (
+                  'Confirm'
+                )}
               </button>
             </div>
           </div>
