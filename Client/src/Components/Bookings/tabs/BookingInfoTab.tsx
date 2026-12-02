@@ -11,6 +11,16 @@ interface Props {
   onSaved: (updated: BookingRecord) => void;
 }
 
+const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
+  <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4">
+    <div className="flex items-center gap-2 mb-3">
+      <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">{icon}</span>
+      <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">{title}</h3>
+    </div>
+    {children}
+  </div>
+);
+
 const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
   const [form, setForm] = useState({
     booking_status: booking.booking_status || 'New Booking',
@@ -96,25 +106,6 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
   const rowCls =
     'grid grid-cols-1 sm:grid-cols-[150px_1fr] items-center gap-1.5 sm:gap-3 mb-3';
   const labelCls = 'text-[12px] sm:text-[13px] text-slate-600 font-medium';
-
-  /* Section wrapper */
-  const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({
-    icon,
-    title,
-    children,
-  }) => (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">
-          {icon}
-        </span>
-        <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">
-          {title}
-        </h3>
-      </div>
-      {children}
-    </div>
-  );
 
   return (
     <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">

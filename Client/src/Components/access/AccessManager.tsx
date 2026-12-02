@@ -279,6 +279,7 @@ function UserPage() {
           >
             <option>Male</option>
             <option>Female</option>
+            <option>Other</option>
           </select>
         </label>
 

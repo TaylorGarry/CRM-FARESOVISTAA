@@ -8,6 +8,16 @@ interface Props {
   onSaved: (updated: BookingRecord) => void;
 }
 
+const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({ icon, title, children }) => (
+  <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4">
+    <div className="flex items-center gap-2 mb-3">
+      <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">{icon}</span>
+      <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">{title}</h3>
+    </div>
+    {children}
+  </div>
+);
+
 const ContactInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
   const [form, setForm] = useState({
     customer_name: booking.customer_name || '',
@@ -51,25 +61,6 @@ const ContactInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
     'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
     'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed';
   const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
-
-  /* Section wrapper with icon badge */
-  const Section: React.FC<{
-    icon: React.ReactNode;
-    title: string;
-    children: React.ReactNode;
-  }> = ({ icon, title, children }) => (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">
-          {icon}
-        </span>
-        <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">
-          {title}
-        </h3>
-      </div>
-      {children}
-    </div>
-  );
 
   return (
     <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">

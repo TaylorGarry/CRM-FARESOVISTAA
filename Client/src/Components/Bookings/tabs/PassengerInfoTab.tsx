@@ -26,6 +26,13 @@ const emptyPax: BookingPax = {
   ped: '',
 };
 
+const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div>
+    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">{label}</label>
+    {children}
+  </div>
+);
+
 const PassengerInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
   const [pax, setPax] = useState<BookingPax[]>(
     booking.pax?.length ? booking.pax.map((p) => ({ ...emptyPax, ...p })) : [{ ...emptyPax }]
@@ -50,9 +57,9 @@ const PassengerInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
     );
 
   const handleSave = async () => {
-    const valid = pax.filter((p) => p.first_name.trim() && p.last_name.trim());
+    const valid = pax.filter((p) => p.first_name.trim());
     if (!valid.length) {
-      toast.error('At least one passenger with first and last name is required');
+      toast.error('At least one passenger with a first name is required');
       return;
     }
     setSaving(true);
@@ -73,16 +80,6 @@ const PassengerInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
     'w-full px-2 py-1.5 text-[13px] border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
     'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
     'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed';
-
-  /* Label above input on mobile cards */
-  const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-    <div>
-      <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
 
   return (
     <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">

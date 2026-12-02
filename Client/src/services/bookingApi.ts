@@ -2,7 +2,7 @@ import { api } from './api';
 
 export interface BookingPax {
   type: 'Adult' | 'Child' | 'Infant';
-  gender: 'Male' | 'Female';
+  gender: 'Male' | 'Female' | 'Other';
   first_name: string;
   middle_name?: string;
   last_name: string;

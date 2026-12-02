@@ -3,6 +3,28 @@ import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { bookingApi, type CcaData } from '../../services/bookingApi';
 
+interface SectionProps {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+}
+
+const Section: React.FC<SectionProps> = ({ icon, title, children }) => (
+  <section className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
+    <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+    <div className="p-4 sm:p-6">
+      <div className="flex items-center gap-2 mb-4">
+        <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+          {icon}
+        </span>
+        <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">{title}</h2>
+      </div>
+      <div className="border-t border-dashed border-slate-300 mb-4" />
+      {children}
+    </div>
+  </section>
+);
+
 const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
   const navigate = useNavigate();
@@ -64,7 +86,21 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
 
   const send = async () => {
     if (!id) return;
-    try { setSubmitting(true); await bookingApi.sendCca(id, { ...form, customer_email: customerEmail, passenger_names: passengerNames, airline_pnr: airlinePnr }); setData((previous) => previous ? { ...previous, cca: { ...previous.cca, ...form, customer_email: customerEmail, passenger_names: passengerNames, airline_pnr: airlinePnr, status: 'SENT' } } : previous); toast.success('CCA link sent to the customer'); } catch (error: any) { toast.error(error?.response?.data?.message || 'Failed to send CCA'); } finally { setSubmitting(false); }
+    try {
+      setSubmitting(true);
+      await bookingApi.sendCca(id, {
+        ...form,
+        customer_email: customerEmail,
+        passenger_names: passengerNames,
+        airline_pnr: airlinePnr,
+      });
+      toast.success('CCA link sent successfully');
+      navigate('/bookings/all', { replace: true });
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to send CCA');
+    } finally {
+      setSubmitting(false);
+    }
   };
   const submit = async () => {
     setSubmitError('');
@@ -96,27 +132,6 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
     'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors resize-y ' +
     'read-only:bg-slate-50 read-only:text-slate-500';
   const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1';
-
-  /* Themed section wrapper */
-  const Section: React.FC<{
-    icon: React.ReactNode;
-    title: string;
-    children: React.ReactNode;
-  }> = ({ icon, title, children }) => (
-    <section className="relative overflow-hidden bg-white border border-slate-200 rounded-xl shadow-sm">
-      <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
-      <div className="p-4 sm:p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
-            {icon}
-          </span>
-          <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">{title}</h2>
-        </div>
-        <div className="border-t border-dashed border-slate-300 mb-4" />
-        {children}
-      </div>
-    </section>
-  );
 
   if (loading) {
     return (

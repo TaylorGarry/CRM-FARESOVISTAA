@@ -8,7 +8,7 @@ export interface User {
   isAdmin: boolean;
   last_login?: string;
   uhist_id?: number;
-  gender?: 'Male' | 'Female';
+  gender?: 'Male' | 'Female' | 'Other';
   dob?: string;
   mobile?: string;
   address?: string;

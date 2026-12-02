@@ -12,6 +12,14 @@ interface Props {
   onSaved: (updated: BookingRecord) => void;
 }
 
+const SectionTitle: React.FC<{ icon: React.ReactNode; title: string; right?: React.ReactNode }> = ({ icon, title, right }) => (
+  <div className="flex items-center gap-2 mb-3">
+    <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">{icon}</span>
+    <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">{title}</h3>
+    {right && <div className="ml-auto">{right}</div>}
+  </div>
+);
+
 // ---------- Icons ----------
 const EyeIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -216,23 +224,6 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
     'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
     'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed';
   const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
-
-  /* Section heading helper */
-  const SectionTitle: React.FC<{ icon: React.ReactNode; title: string; right?: React.ReactNode }> = ({
-    icon,
-    title,
-    right,
-  }) => (
-    <div className="flex items-center gap-2 mb-3">
-      <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">
-        {icon}
-      </span>
-      <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">
-        {title}
-      </h3>
-      {right && <div className="ml-auto">{right}</div>}
-    </div>
-  );
 
   return (
     <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">

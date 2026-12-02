@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from "./contexts/AuthContext.tsx";
 import { BookingLockProvider } from "./Components/Bookings/BookingLockContext.tsx";
 import LockGuardProvider from "./contexts/LockGuardProvider.tsx";
@@ -42,6 +43,7 @@ const App: React.FC = () => {
       <AuthProvider>
         <BookingLockProvider>
           <LockGuardProvider>
+            <Toaster position="top-right" />
             <Routes>
             {/* Public routes */}
             <Route path="/login" element={<Login />} />

@@ -27,6 +27,10 @@ const emptyPax: BookingPax = {
   dob: '',
 };
 
+const RequiredDot = () => (
+  <span className="ml-1 inline-block text-[9px] leading-none text-red-500" aria-label="required">●</span>
+);
+
 const formatPersonName = (value: string) =>
   value.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) =>
     `${separator}${letter.toUpperCase()}`,
@@ -197,7 +201,9 @@ const BookingForm: React.FC = () => {
     const fee = Number(form.airline_fee) || 0;
     const computed = total - (ticket + fee);
 
-    const next = computed === 0 ? '' : String(computed);
+    const hasFareInputs = [form.total_amount, form.ticket_cost, form.airline_fee]
+      .every((value) => value.trim() !== '');
+    const next = hasFareInputs ? String(computed) : '';
     setForm((prev) => (prev.mco === next ? prev : { ...prev, mco: next }));
   }, [form.total_amount, form.ticket_cost, form.airline_fee]);
 
@@ -221,16 +227,41 @@ const BookingForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const missingFields: string[] = [];
+    if (!form.pnr.trim()) missingFields.push('PNR');
+    if (!form.customer_name.trim()) missingFields.push('Customer Name');
+    if (!form.email.trim()) missingFields.push('Email');
+    if (!form.billing_phone.trim()) missingFields.push('Billing Phone Number');
+    if (form.pax.length === 0) missingFields.push('Passenger details');
+    form.pax.forEach((pax, index) => {
+      const passenger = `Passenger ${index + 1}`;
+      if (!pax.type) missingFields.push(`${passenger} Type`);
+      if (!pax.gender) missingFields.push(`${passenger} Gender`);
+      if (!pax.first_name.trim()) missingFields.push(`${passenger} First Name`);
+      if (!pax.dob?.trim()) missingFields.push(`${passenger} DOB`);
+    });
+    if (!form.trip_type) missingFields.push('Trip Type');
+    if (!form.from.trim()) missingFields.push('From');
+    if (!form.destination.trim()) missingFields.push('Destination');
+    if (!form.departure_date.trim()) missingFields.push('Departure Date');
+    if (form.trip_type === 'Roundtrip' && !form.return_date.trim()) missingFields.push('Return Date');
+    if (!form.total_amount.trim()) missingFields.push('Total Amount');
+    if (!form.ticket_cost.trim()) missingFields.push('Ticket Cost');
+    if (!form.mco.trim()) missingFields.push('MCO');
+    if (!form.airline_fee.trim()) missingFields.push('Airline Fee');
+    if (!form.currency) missingFields.push('Currency');
+    if (!form.card_number.trim()) missingFields.push('Card Number');
+    if (!form.card_holder_name.trim()) missingFields.push('Card Holder Name');
+    if (!form.card_type.trim()) missingFields.push('Select Card');
+    if (!form.card_expiry_year.trim()) missingFields.push('Card Expiry Year');
+    if (!form.card_expiry_month.trim()) missingFields.push('Card Expiry Month');
+    if (!form.booking_status.trim()) missingFields.push('Booking Status');
 
-    if (!form.pnr.trim() || !form.customer_name.trim() || !form.from.trim() || !form.destination.trim()) {
-      toast.error('PNR, Customer Name, From and Destination are required');
+    if (missingFields.length > 0) {
+      toast.error(`Please enter the following required details: ${missingFields.join(', ')}`, { duration: 7000 });
       return;
     }
-    const validPax = form.pax.filter((p) => p.first_name.trim() && p.last_name.trim());
-    if (!validPax.length) {
-      toast.error('At least one passenger with first and last name is required');
-      return;
-    }
+    const validPax = form.pax;
 
     setSaving(true);
     try {
@@ -354,7 +385,7 @@ const BookingForm: React.FC = () => {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
+      <form onSubmit={handleSubmit} onKeyDown={handleFormKeyDown} noValidate>
         {/* CONTACT INFORMATION */}
         <Section
           title="Contact Information"
@@ -367,13 +398,12 @@ const BookingForm: React.FC = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className={labelCls}>PNR <span className="text-red-500">*</span></label>
+              <label className={labelCls}>PNR<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.pnr}
                 onChange={(e) => update('pnr', e.target.value.toUpperCase())}
                 placeholder="PNR"
-                required
               />
             </div>
             <div>
@@ -386,17 +416,16 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Customer Name <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Customer Name<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.customer_name}
                 onChange={(e) => update('customer_name', formatPersonName(e.target.value))}
                 placeholder="Customer Name"
-                required
               />
             </div>
             <div>
-              <label className={labelCls}>Email</label>
+              <label className={labelCls}>Email<RequiredDot /></label>
               <input
                 type="email"
                 className={inputCls}
@@ -406,7 +435,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Billing Phone Number</label>
+              <label className={labelCls}>Billing Phone Number<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.billing_phone}
@@ -455,12 +484,12 @@ const BookingForm: React.FC = () => {
             <table className="w-full text-sm">
               <thead className="bg-gradient-to-r from-slate-800 to-slate-700 text-white">
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-wide">
-                  <th className="px-3 py-2.5">Type</th>
-                  <th className="px-3 py-2.5">Gender</th>
-                  <th className="px-3 py-2.5">Fname</th>
+                  <th className="px-3 py-2.5">Type<RequiredDot /></th>
+                  <th className="px-3 py-2.5">Gender<RequiredDot /></th>
+                  <th className="px-3 py-2.5">Fname<RequiredDot /></th>
                   <th className="px-3 py-2.5">Mname</th>
                   <th className="px-3 py-2.5">Lname</th>
-                  <th className="px-3 py-2.5">DOB (MM/DD/YYYY)</th>
+                  <th className="px-3 py-2.5">DOB (MM/DD/YYYY)<RequiredDot /></th>
                   <th className="px-3 py-2.5 text-center">Action</th>
                 </tr>
               </thead>
@@ -573,7 +602,7 @@ const BookingForm: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-3 p-3">
                   <div>
-                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Type</label>
+                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Type<RequiredDot /></label>
                     <select
                       className={inputCls}
                       value={p.type}
@@ -585,7 +614,7 @@ const BookingForm: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Gender</label>
+                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">Gender<RequiredDot /></label>
                     <select
                       className={inputCls}
                       value={p.gender}
@@ -597,7 +626,7 @@ const BookingForm: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">First Name</label>
+                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">First Name<RequiredDot /></label>
                     <input
                       className={inputCls}
                       value={p.first_name}
@@ -624,7 +653,7 @@ const BookingForm: React.FC = () => {
                     />
                   </div>
                   <div className="col-span-2">
-                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">DOB (MM/DD/YYYY)</label>
+                    <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-500 mb-1">DOB (MM/DD/YYYY)<RequiredDot /></label>
                     <DateInput
                       className={inputCls}
                       value={p.dob || ''}
@@ -649,7 +678,7 @@ const BookingForm: React.FC = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className={labelCls}>Trip Type <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Trip Type<RequiredDot /></label>
               <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
                 {TRIP_TYPES.map((t) => {
                   const checked = form.trip_type === t;
@@ -676,23 +705,21 @@ const BookingForm: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className={labelCls}>From <span className="text-red-500">*</span></label>
+              <label className={labelCls}>From<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.from}
                 onChange={(e) => update('from', e.target.value)}
                 placeholder="Enter origin"
-                required
               />
             </div>
             <div>
-              <label className={labelCls}>Destination <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Destination<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.destination}
                 onChange={(e) => update('destination', e.target.value)}
                 placeholder="Enter destination"
-                required
               />
             </div>
             <div>
@@ -712,7 +739,7 @@ const BookingForm: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Departure Date</label>
+              <label className={labelCls}>Departure Date<RequiredDot /></label>
               <DateInput
                 className={inputCls}
                 value={form.departure_date}
@@ -721,7 +748,7 @@ const BookingForm: React.FC = () => {
             </div>
             {form.trip_type === 'Roundtrip' && (
               <div>
-                <label className={labelCls}>Return Date</label>
+                <label className={labelCls}>Return Date<RequiredDot /></label>
                 <DateInput
                   className={inputCls}
                   value={form.return_date}
@@ -754,7 +781,7 @@ const BookingForm: React.FC = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className={labelCls}>Total Amount</label>
+              <label className={labelCls}>Total Amount<RequiredDot /></label>
               <input
                 type="number"
                 step="0.01"
@@ -765,7 +792,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Ticket Cost</label>
+              <label className={labelCls}>Ticket Cost<RequiredDot /></label>
               <input
                 type="number"
                 step="0.01"
@@ -776,7 +803,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Airline Fee</label>
+              <label className={labelCls}>Airline Fee<RequiredDot /></label>
               <input
                 type="number"
                 step="0.01"
@@ -787,7 +814,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>MCO <span className="text-[10px] font-normal normal-case text-slate-400 ml-1">(auto)</span></label>
+              <label className={labelCls}>MCO<RequiredDot /><span className="text-[10px] font-normal normal-case text-slate-400 ml-1">(auto)</span></label>
               <input
                 type="number"
                 step="0.01"
@@ -802,7 +829,7 @@ const BookingForm: React.FC = () => {
               </p>
             </div>
             <div>
-              <label className={labelCls}>Currency</label>
+              <label className={labelCls}>Currency<RequiredDot /></label>
               <select
                 className={inputCls}
                 value={form.currency}
@@ -828,7 +855,7 @@ const BookingForm: React.FC = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className={labelCls}>Card Number</label>
+              <label className={labelCls}>Card Number<RequiredDot /></label>
               <MaskedInput
                 className={inputCls}
                 value={form.card_number}
@@ -839,7 +866,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Card Holder Name</label>
+              <label className={labelCls}>Card Holder Name<RequiredDot /></label>
               <input
                 className={inputCls}
                 value={form.card_holder_name}
@@ -859,7 +886,7 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Select Card</label>
+              <label className={labelCls}>Select Card<RequiredDot /></label>
               <select
                 className={inputCls}
                 value={form.card_type}
@@ -875,7 +902,7 @@ const BookingForm: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Card Expiry Year</label>
+              <label className={labelCls}>Card Expiry Year<RequiredDot /></label>
               <select
                 className={inputCls}
                 value={form.card_expiry_year}
@@ -888,7 +915,7 @@ const BookingForm: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Card Expiry Month</label>
+              <label className={labelCls}>Card Expiry Month<RequiredDot /></label>
               <select
                 className={inputCls}
                 value={form.card_expiry_month}
@@ -927,12 +954,11 @@ const BookingForm: React.FC = () => {
               />
             </div>
             <div>
-              <label className={labelCls}>Booking Status <span className="text-red-500">*</span></label>
+              <label className={labelCls}>Booking Status<RequiredDot /></label>
               <select
                 className={inputCls}
                 value={form.booking_status}
                 onChange={(e) => update('booking_status', e.target.value)}
-                required
               >
                 <option value="">Select Booking status</option>
                 {BOOKING_STATUSES.map((s) => (
