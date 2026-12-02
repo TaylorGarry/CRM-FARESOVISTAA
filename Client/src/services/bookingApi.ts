@@ -76,6 +76,7 @@ export interface BookingRecord {
   add_by?: string | null;
   assign_by?: string | null;
   assign_to?: string | null;
+  assign_department?: string | null;
   add_date?: string;
   update_by?: string | null;
   update_date?: string | null;

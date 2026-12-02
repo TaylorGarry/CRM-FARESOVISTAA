@@ -255,7 +255,14 @@ const BookingsList: React.FC = () => {
     {
       key: 'assign_to',
       label: 'Assign To',
-      render: (v: string) => <span className="font-medium text-slate-700">{v || 'N/A'}</span>,
+      render: (v: string, record: BookingRecord) => (
+        <span className="flex flex-col">
+          <span className="font-medium text-slate-700">{v || 'N/A'}</span>
+          {record.assign_department && (
+            <span className="text-xs text-slate-500">{record.assign_department}</span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'departure_date',

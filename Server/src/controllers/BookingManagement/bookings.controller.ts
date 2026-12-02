@@ -452,6 +452,7 @@ export const getBookings = async (
         ...record.toObject(),
         assign_by: assignment?.assign_by_name || 'N/A',
         assign_to: assignment?.assign_to_name || 'N/A',
+        assign_department: assignment?.department || '',
         cca_status: ccaStatusByBooking.get(String(record._id)) || 'NOT SENT',
       };
     });
