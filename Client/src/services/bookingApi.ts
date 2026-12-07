@@ -61,6 +61,17 @@ export interface BookingRecord {
   issuance_fee?: number;
   arc?: string;
   net_mco?: number;
+  doi_doc?: string;
+  merchant?: string;
+  merchant_charge_percentage?: number;
+  charged_on?: 'Total Amount' | 'Total Charged';
+  ticketing_pax_count?: number;
+  company_card?: string;
+  transaction_id?: string;
+  charged_time?: string;
+  decline_time?: string;
+  charged_merchant?: string;
+  no_of_attempts?: number;
 
   booking_status: string;
   cca_status?: 'DRAFT' | 'SENT' | 'DONE' | 'NOT SENT';
@@ -159,6 +170,7 @@ export interface CcaContent {
 }
 
 export interface CcaData {
+  card_types?: string[];
   booking: Pick<BookingRecord, '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'card_type' | 'card_holder_name' | 'card_expiry_month' | 'card_expiry_year' | 'pax' | 'trip_type' | 'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' | 'billing_address'> & { card_last4?: string; customer_email?: string };
   cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; card_type?: string; cardholder_name?: string; card_last4?: string; expiration_month?: string; expiration_year?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; supporting_documents?: { name: string; url: string }[]; };
   content: CcaContent;
@@ -232,6 +244,10 @@ interface AssignmentListResponse {
 /* ------------------------------------------------------------------ */
 
 export const bookingApi = {
+  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string }) =>
+    api.post<{ success: boolean; data: BookingEmailRecord }>(`/bookings/${id}/emails`, payload),
+
+  getEmails: (id: string) => api.get<{ success: boolean; data: BookingEmailRecord[] }>(`/bookings/${id}/emails`),
   getAll: (params?: {
     page?: number;
     limit?: number;
@@ -242,6 +258,7 @@ export const bookingApi = {
     email?: string;
     user_agent?: string;
     booking_status?: string;
+    upcoming_from?: string;
     from_date?: string;
     to_date?: string;
   }) => api.get<ListResponse>('/bookings', { params }),
@@ -282,6 +299,7 @@ export const bookingApi = {
   createAssignment: (data: {
     booking_id: string;
     department: string;
+    assign_to: string;
     booking_status: string;
     remarks: string;
     itinerary_html?: string;
@@ -309,6 +327,9 @@ export const bookingApi = {
 
   updateBookingInfo: (id: string, data: Partial<BookingPayload>) =>
     api.patch<ItemResponse>(`/bookings/${id}/booking-info`, data),
+
+  updateTicketingInfo: (id: string, data: Partial<BookingPayload>) =>
+    api.patch<ItemResponse>(`/bookings/${id}/ticketing-info`, data),
 
   updateItinerary: (id: string, itinerary_html: string) =>
     api.patch<ItemResponse>(`/bookings/${id}/itinerary`, { itinerary_html }),
@@ -338,3 +359,14 @@ deleteItineraryImage: (publicId: string) =>
   getPublicCca: (token: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/public/${token}`),
   submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string }>(`/cca/public/${token}/submit`, formData),
 };
+
+export interface BookingEmailRecord {
+  _id: string;
+  booking_id: string;
+  pnr: string;
+  subject: string;
+  to: string;
+  template_name: string;
+  sent_by: string;
+  sent_at: string;
+}

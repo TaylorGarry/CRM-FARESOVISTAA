@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 
 import IpRestrictionModel from '../../models/IPRestriction/IpRestriction.model';
+import { formatAddedBy } from '../../services/addByDisplay.service';
 
 
 
@@ -123,16 +124,22 @@ export const getIpRestrictions = async (
     res: Response
 ): Promise<Response> => {
     try {
-        const records = await IpRestrictionModel.find({
-            delete_status: false,
-        }).sort({
-            createdAt: -1,
-        });
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 10));
+        const filter = { delete_status: false };
+        const [pageRecords, total] = await Promise.all([
+            IpRestrictionModel.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+            IpRestrictionModel.countDocuments(filter),
+        ]);
+        const records = pageRecords;
 
         return res.status(200).json({
             success: true,
             count: records.length,
-            data: records,
+            total,
+            page,
+            limit,
+            data: await formatAddedBy(records),
         });
     } catch (error) {
         console.error('Get IP restrictions error:', error);

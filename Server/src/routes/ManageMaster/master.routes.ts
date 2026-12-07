@@ -3,6 +3,7 @@ import {
   getBookingTypes, createBookingType, updateBookingType, deleteBookingType, toggleBookingTypeStatus,
   getCurrencies, createCurrency, updateCurrency, deleteCurrency, toggleCurrencyStatus,
   getSources, createSource, updateSource, deleteSource, toggleSourceStatus,
+  getMerchants, createMerchant, updateMerchant, deleteMerchant, toggleMerchantStatus,
   getCardTypes, createCardType, updateCardType, deleteCardType, toggleCardTypeStatus,
   getEmailTemplates, createEmailTemplate, updateEmailTemplate, deleteEmailTemplate, toggleEmailTemplateStatus,
   getSaleTypes, createSaleType, updateSaleType, deleteSaleType, toggleSaleTypeStatus,
@@ -37,6 +38,13 @@ router.post('/sources', createSource);
 router.put('/sources/:id', updateSource);
 router.delete('/sources/:id', deleteSource);
 router.patch('/sources/:id/status', toggleSourceStatus);
+
+/* Merchants */
+router.get('/merchants', getMerchants);
+router.post('/merchants', createMerchant);
+router.put('/merchants/:id', updateMerchant);
+router.delete('/merchants/:id', deleteMerchant);
+router.patch('/merchants/:id/status', toggleMerchantStatus);
 
 /* Card Type */
 router.get('/card-types', getCardTypes);

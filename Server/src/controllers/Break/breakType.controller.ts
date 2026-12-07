@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import breakTypeModel from "../../models/Break/breakType.model";
 import { verifyToken } from "../../services/token.service";
+import { formatAddedBy } from '../../services/addByDisplay.service';
 
 interface AuthUser {
   user_id: number | string;
@@ -94,7 +95,7 @@ export const getBreakTypes =  async (req: Request, res: Response): Promise<Respo
             total,
             page,
             limit,
-            data: records,
+            data: await formatAddedBy(records),
         });
     } catch (error) {
         console.log('getBreakTypes error :', error);

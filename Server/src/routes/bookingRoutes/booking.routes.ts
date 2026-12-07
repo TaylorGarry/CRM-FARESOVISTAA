@@ -24,6 +24,7 @@
 
 import { Router } from 'express';
 import { authMiddleware } from '../../middleware/auth.middleware';
+import { sendBookingEmail, listBookingEmails } from '../../controllers/BookingManagement/bookingEmail.controller';
 import {
   // existing
   createBooking,
@@ -49,6 +50,7 @@ import {
   // per-tab PATCH
   updateSearchInfo,
   updateBookingInfo,
+  updateTicketingInfo,
   updateItinerary,
   updateContactInfo,
   updatePaxInfo,
@@ -74,6 +76,8 @@ router.patch('/assignments/:assignmentId/handle', authMiddleware, handleBookingA
 
 router.post('/', createBooking);
 router.get('/', getBookings);
+router.post('/:id/emails', authMiddleware, sendBookingEmail);
+router.get('/:id/emails', authMiddleware, listBookingEmails);
 
 /* ------------------------------------------------------------------ */
 /* Read one                                                            */
@@ -121,6 +125,7 @@ router.get('/:id/assignments', authMiddleware, getBookingAssignments);
 
 router.patch('/:id/search-info', updateSearchInfo);
 router.patch('/:id/booking-info', updateBookingInfo);
+router.patch('/:id/ticketing-info', updateTicketingInfo);
 router.patch('/:id/itinerary', updateItinerary);
 router.patch('/:id/contact-info', updateContactInfo);
 router.patch('/:id/pax-info', updatePaxInfo);

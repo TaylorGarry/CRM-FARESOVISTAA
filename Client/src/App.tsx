@@ -26,10 +26,13 @@ import { Sources } from './Components/MangeMasters/Sources.tsx';
 import { CardTypes } from './Components/MangeMasters/CardTypes.tsx';
 import { EmailTemplates } from './Components/MangeMasters/EmailTemplates.tsx';
 import { SaleTypes } from './Components/MangeMasters/SaleTypes.tsx';
+import { Merchants } from './Components/MangeMasters/Merchants.tsx';
 import BookingForm from './Components/Bookings/BookingForm.tsx';
 import BookingsList from './Components/Bookings/BookingList.tsx';
 import BookingDetail from "./Components/Bookings/BookingDetail.tsx";
+import BookingEmailPage from "./Components/Bookings/BookingEmailPage.tsx";
 import AssignmentForm from './Components/Bookings/AssignmentForm.tsx';
+import TicketingPage from './Components/Bookings/TicketingPage.tsx';
 import AssignmentsList from './Components/Bookings/AssignmentsList.tsx';
 import CcaPage from './Components/Bookings/CcaPage.tsx';
 import { AssignBookingStatusPage } from './Components/MangeMasters/AssignBookingStatus.tsx';
@@ -62,7 +65,7 @@ const App: React.FC = () => {
                       isSidebarOpen={isSidebarOpen}
                       setIsSidebarOpen={setIsSidebarOpen}
                     />
-                    <Sidebar isOpen={isSidebarOpen} />
+                    <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
                     <main
                       className={`app-main transition-all duration-200 ${isSidebarOpen ? 'lg:ml-59' : 'lg:ml-18'} min-h-screen px-4 pb-8 pt-15 sm:px-6 lg:px-8`}
                     >
@@ -87,13 +90,18 @@ const App: React.FC = () => {
                         <Route path="/master/email-templates" element={<EmailTemplates />} />
                         <Route path="/master/sale-types" element={<SaleTypes />} />
                         <Route path="/master/assign-booking-status" element={<AssignBookingStatusPage />} />
+                        <Route path="/master/merchants" element={<Merchants />} />
 
                         {/* Bookings */}
                         <Route path="/bookings/all" element={<PermissionRoute><BookingsList /></PermissionRoute>} />
+                        <Route path="/bookings/upcoming-travels" element={<PermissionRoute><BookingsList upcoming /></PermissionRoute>} />
                         <Route path="/bookings/new" element={<PermissionRoute><BookingForm /></PermissionRoute>} />
                         <Route path="/bookings/edit/:id" element={<PermissionRoute><BookingForm /></PermissionRoute>} />
                         <Route path="/bookings/view/:id" element={<PermissionRoute><BookingDetail /></PermissionRoute>} />
+                        <Route path="/bookings/:id/email" element={<BookingEmailPage />} />
+                        <Route path="/mailconfig" element={<BookingEmailPage />} />
                         <Route path="/bookings/assign/:id" element={<PermissionRoute><AssignmentForm /></PermissionRoute>} />
+                        <Route path="/bookings/ticketing/:id" element={<PermissionRoute><TicketingPage /></PermissionRoute>} />
                         <Route path="/bookings/assignments" element={<PermissionRoute><AssignmentsList /></PermissionRoute>} />
                         <Route path="/bookings/:id/cca" element={<PermissionRoute><CcaPage /></PermissionRoute>} />
 

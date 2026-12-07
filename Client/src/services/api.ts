@@ -138,7 +138,12 @@ class ApiService {
     return response.data;
   }
 
-  async listUsers(): Promise<User[]> { return (await this.api.get('/users')).data.data; }
+  async listUsers(params?: { page?: number; limit?: number; search?: string }): Promise<{ data: User[]; total: number; page: number; limit: number }> {
+    return (await this.api.get('/users', { params })).data;
+  }
+  async listRolesPage(params: { page: number; limit: number; search?: string }): Promise<{ data: Role[]; total: number; page: number; limit: number }> {
+    return (await this.api.get('/roles', { params })).data;
+  }
   async listDeletedUsers(): Promise<User[]> {
     return (await this.api.get('/users/deleted/list', {
       params: { _ts: Date.now() },
@@ -175,6 +180,9 @@ class ApiService {
   async listModules(): Promise<Module[]> { return (await this.api.get('/modules')).data.data; }
   async listSubmodules(moduleId?: number): Promise<Submodule[]> { return (await this.api.get('/submodules', { params: moduleId ? { moduleId } : {} })).data.data; }
   async listPermissions() { return (await this.api.get('/role-permissions')).data.data; }
+  async listPermissionsPage(params: { page: number; limit: number; search?: string }): Promise<{ data: any[]; total: number; assignedRoleIds: string[] }> {
+    return (await this.api.get('/role-permissions', { params })).data;
+  }
   async savePermission(data: Record<string, unknown>) { return (await this.api.post('/role-permissions', data)).data; }
   async revokeRolePermissions(id: string) { return (await this.api.delete(`/role-permissions/${id}`)).data; }
   async setPermissionStatus(id: string, status: string) { return (await this.api.patch(`/role-permissions/${id}/status`, { status })).data; }

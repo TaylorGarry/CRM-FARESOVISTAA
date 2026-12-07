@@ -6,7 +6,9 @@ import { CardType } from '../../models/ManageMasters/CardType.model';
 import { EmailTemplate } from '../../models/ManageMasters/EmailTemplate.model';
 import { SaleType } from '../../models/ManageMasters/SaleType.model';
 import { AssignBookingStatus } from '../../models/ManageMasters/AssignBookingStatus.model';
+import { Merchant } from '../../models/ManageMasters/Merchant.model';
 import { Role } from "../../models/Auth/Role.model";
+import { findPagedRecords } from '../../services/addByDisplay.service';
 
 const getUserId = (req: Request): string => {
   const anyReq = req as any;
@@ -18,8 +20,8 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* ==================== BOOKING TYPE ==================== */
 export const getBookingTypes = async (_req: Request, res: Response) => {
   try {
-    const data = await BookingType.find({ delete_status: false }).sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(BookingType, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch booking types' });
   }
@@ -105,8 +107,8 @@ export const toggleBookingTypeStatus = async (req: Request, res: Response) => {
 /* ==================== CURRENCY ==================== */
 export const getCurrencies = async (_req: Request, res: Response) => {
   try {
-    const data = await Currency.find({ delete_status: false }).sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(Currency, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch currencies' });
   }
@@ -193,10 +195,8 @@ export const toggleCurrencyStatus = async (req: Request, res: Response) => {
 /* ==================== SOURCE (Charging Bifurcation) ==================== */
 export const getSources = async (_req: Request, res: Response) => {
   try {
-    const data = await Source.find({ delete_status: false })
-    // .populate('add_by', 'user_name name email')
-    .sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(Source, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch sources' });
   }
@@ -279,11 +279,101 @@ export const toggleSourceStatus = async (req: Request, res: Response) => {
   }
 };
 
+/* ==================== MERCHANTS ==================== */
+export const getMerchants = async (_req: Request, res: Response) => {
+  try {
+    const result = await findPagedRecords(Merchant, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
+  } catch {
+    res.status(500).json({ success: false, message: 'Failed to fetch merchants' });
+  }
+};
+
+export const createMerchant = async (req: Request, res: Response) => {
+  try {
+    const merchant_name = String(req.body.merchant_name || '').trim();
+    const charge_percentage = Number(req.body.charge_percentage);
+    if (!merchant_name) return res.status(400).json({ success: false, message: 'Merchant name is required' });
+    if (!Number.isFinite(charge_percentage) || charge_percentage < 0 || charge_percentage > 100) {
+      return res.status(400).json({ success: false, message: 'Charge percentage must be between 0 and 100' });
+    }
+    const existing = await Merchant.findOne({ merchant_name: { $regex: `^${escapeRegex(merchant_name)}$`, $options: 'i' }, delete_status: false });
+    if (existing) return res.status(400).json({ success: false, message: 'Merchant already exists' });
+    const data = await Merchant.create({
+      merchant_name,
+      charge_percentage,
+      merchant_status: req.body.merchant_status || 'Enabled',
+      add_by: getUserId(req),
+      add_date: new Date(),
+      delete_status: false,
+    });
+    return res.json({ success: true, message: 'Merchant added successfully', data });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to create merchant' });
+  }
+};
+
+export const updateMerchant = async (req: Request, res: Response) => {
+  try {
+    const merchant_name = String(req.body.merchant_name || '').trim();
+    const charge_percentage = Number(req.body.charge_percentage);
+    if (!merchant_name) return res.status(400).json({ success: false, message: 'Merchant name is required' });
+    if (!Number.isFinite(charge_percentage) || charge_percentage < 0 || charge_percentage > 100) {
+      return res.status(400).json({ success: false, message: 'Charge percentage must be between 0 and 100' });
+    }
+    const existing = await Merchant.findOne({
+      merchant_name: { $regex: `^${escapeRegex(merchant_name)}$`, $options: 'i' },
+      delete_status: false,
+      _id: { $ne: req.params.id },
+    });
+    if (existing) return res.status(400).json({ success: false, message: 'Merchant already exists' });
+    const data = await Merchant.findByIdAndUpdate(req.params.id, {
+      merchant_name,
+      charge_percentage,
+      merchant_status: req.body.merchant_status || 'Enabled',
+      update_by: getUserId(req),
+      update_date: new Date(),
+    }, { new: true });
+    if (!data) return res.status(404).json({ success: false, message: 'Merchant not found' });
+    return res.json({ success: true, message: 'Merchant updated successfully', data });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to update merchant' });
+  }
+};
+
+export const deleteMerchant = async (req: Request, res: Response) => {
+  try {
+    const data = await Merchant.findByIdAndUpdate(req.params.id, {
+      delete_status: true,
+      delete_by: getUserId(req),
+      delete_date: new Date(),
+    }, { new: true });
+    if (!data) return res.status(404).json({ success: false, message: 'Merchant not found' });
+    return res.json({ success: true, message: 'Merchant deleted successfully', data });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to delete merchant' });
+  }
+};
+
+export const toggleMerchantStatus = async (req: Request, res: Response) => {
+  try {
+    const merchant = await Merchant.findById(req.params.id);
+    if (!merchant || merchant.delete_status) return res.status(404).json({ success: false, message: 'Merchant not found' });
+    merchant.merchant_status = merchant.merchant_status === 'Enabled' ? 'Disabled' : 'Enabled';
+    merchant.update_by = getUserId(req);
+    merchant.update_date = new Date();
+    await merchant.save();
+    return res.json({ success: true, message: 'Merchant status updated', data: merchant });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to update merchant status' });
+  }
+};
+
 /* ==================== CARD TYPE ==================== */
 export const getCardTypes = async (_req: Request, res: Response) => {
   try {
-    const data = await CardType.find({ delete_status: false }).sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(CardType, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch card types' });
   }
@@ -291,7 +381,9 @@ export const getCardTypes = async (_req: Request, res: Response) => {
 
 export const createCardType = async (req: Request, res: Response) => {
   try {
-    const { card_type_name, card_type_status } = req.body;
+    const card_type_name = String(req.body.card_type_name || '').trim().toUpperCase();
+    const { card_type_status } = req.body;
+    if (!card_type_name) return res.status(400).json({ success: false, message: 'Card type name is required' });
     const existing = await CardType.findOne({
       card_type_name: { $regex: `^${escapeRegex(card_type_name)}$`, $options: 'i' },
       delete_status: false,
@@ -369,8 +461,8 @@ export const toggleCardTypeStatus = async (req: Request, res: Response) => {
 /* ==================== EMAIL TEMPLATE ==================== */
 export const getEmailTemplates = async (_req: Request, res: Response) => {
   try {
-    const data = await EmailTemplate.find({ delete_status: false }).sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(EmailTemplate, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch email templates' });
   }
@@ -467,8 +559,8 @@ export const toggleEmailTemplateStatus = async (req: Request, res: Response) => 
 /* ==================== SALE TYPE ==================== */
 export const getSaleTypes = async (_req: Request, res: Response) => {
   try {
-    const data = await SaleType.find({ delete_status: false }).sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(SaleType, _req, { delete_status: false }, { add_date: -1 });
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch sale types' });
   }
@@ -554,10 +646,19 @@ export const toggleSaleTypeStatus = async (req: Request, res: Response) => {
 /* ==================== ASSIGN BOOKING STATUS ==================== */
 export const getAssignBookingStatuses = async (_req: Request, res: Response) => {
   try {
-    const data = await AssignBookingStatus.find({ delete_status: false })
-      .populate('role_id', 'role_name role_id')
-      .sort({ add_date: -1 });
-    res.json({ success: true, data });
+    const result = await findPagedRecords(AssignBookingStatus, _req, { delete_status: false }, { add_date: -1 });
+    const roleIds = Array.from(new Set(result.data
+      .map((record: any) => String(record.role_id || '').trim())
+      .filter((roleId: string) => /^[a-fA-F0-9]{24}$/.test(roleId))));
+    const roles = roleIds.length
+      ? await Role.find({ _id: { $in: roleIds } }).select('role_name role_id').lean()
+      : [];
+    const rolesById = new Map(roles.map((role: any) => [String(role._id), role]));
+    result.data = result.data.map((record: any) => ({
+      ...record,
+      role_id: rolesById.get(String(record.role_id || '')) || record.role_id || undefined,
+    }));
+    res.json({ success: true, ...result });
   } catch (e) {
     res.status(500).json({ success: false, message: 'Failed to fetch assign booking statuses' });
   }
@@ -602,21 +703,21 @@ export const createAssignBookingStatus = async (req: Request, res: Response) => 
     let roleDoc = null;
     if (typeof role_id === 'string' && /^[a-fA-F0-9]{24}$/.test(role_id)) {
       roleDoc = await Role.findById(role_id);
-    } else {
+    } else if (role_id) {
       roleDoc = await Role.findOne({
         role_name: role_id,
         $or: [{ delete_status: 'False' }, { delete_status: false }, { delete_status: { $exists: false } }],
       });
     }
 
-    if (!roleDoc) {
+    if (role_id && !roleDoc) {
       return res.status(400).json({
         success: false,
         message: 'Invalid role/department selected',
       });
     }
 
-    const resolvedRoleId = String(roleDoc._id);
+    const resolvedRoleId = roleDoc ? String(roleDoc._id) : '';
 
     const existing = await AssignBookingStatus.findOne({
       role_id: resolvedRoleId,
@@ -659,18 +760,18 @@ export const updateAssignBookingStatus = async (req: Request, res: Response) => 
     let roleDoc = null;
     if (typeof role_id === 'string' && /^[a-fA-F0-9]{24}$/.test(role_id)) {
       roleDoc = await Role.findById(role_id);
-    } else {
+    } else if (role_id) {
       roleDoc = await Role.findOne({ role_name: role_id, delete_status: false });
     }
 
-    if (!roleDoc) {
+    if (role_id && !roleDoc) {
       return res.status(400).json({
         success: false,
         message: 'Invalid role/department selected',
       });
     }
 
-    const resolvedRoleId = String(roleDoc._id);
+    const resolvedRoleId = roleDoc ? String(roleDoc._id) : '';
 
     const existing = await AssignBookingStatus.findOne({
       role_id: resolvedRoleId,

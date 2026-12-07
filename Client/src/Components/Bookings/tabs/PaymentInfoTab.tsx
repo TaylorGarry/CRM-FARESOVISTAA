@@ -14,8 +14,8 @@ interface Props {
 
 const SectionTitle: React.FC<{ icon: React.ReactNode; title: string; right?: React.ReactNode }> = ({ icon, title, right }) => (
   <div className="flex items-center gap-2 mb-3">
-    <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-sky-50 text-sky-600 shrink-0">{icon}</span>
-    <h3 className="text-[12px] sm:text-[13px] font-bold text-slate-700 uppercase tracking-wide">{title}</h3>
+    <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[rgb(97,118,101)]/10 text-[rgb(97,118,101)] shrink-0">{icon}</span>
+    <h3 className="text-[12px] sm:text-[13px] font-semibold text-gray-700 uppercase tracking-wide">{title}</h3>
     {right && <div className="ml-auto">{right}</div>}
   </div>
 );
@@ -63,7 +63,7 @@ const RevealField: React.FC<RevealFieldProps> = ({
 
   return (
     <div>
-      <label className={dark ? 'block text-[10px] uppercase tracking-wider font-semibold text-white/70 mb-1' : labelCls}>
+      <label className={dark ? 'block text-[10px] uppercase tracking-wider font-medium text-gray-500 mb-1' : labelCls}>
         {label}
       </label>
       <div className="relative">
@@ -72,16 +72,16 @@ const RevealField: React.FC<RevealFieldProps> = ({
           value={shown}
           disabled
           className={`${dark
-            ? 'w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white border border-white/20 pr-10 font-mono tracking-wider'
+            ? 'w-full px-3 py-2 text-sm rounded-lg bg-white text-gray-800 border border-gray-200 pr-10 font-mono tracking-wider disabled:cursor-not-allowed'
             : `${inputCls} pr-10`}`}
         />
         <button
           type="button"
           onClick={onToggle}
-          className={`absolute inset-y-0 right-0 flex items-center px-2.5 rounded-r-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+          className={`absolute inset-y-0 right-0 flex items-center px-2.5 rounded-r-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(97,118,101)]/30 ${
             dark
-              ? 'text-white/70 hover:text-white hover:bg-white/10'
-              : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'
+              ? 'text-gray-400 hover:text-gray-700 hover:bg-gray-50'
+              : 'text-gray-400 hover:text-gray-700 hover:bg-gray-50'
           }`}
           title={visible ? `Hide ${label}` : `Show ${label}`}
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
@@ -220,30 +220,30 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
   };
 
   const inputCls =
-    'w-full px-3 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 ' +
-    'focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 hover:border-sky-400 transition-colors ' +
-    'disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed';
-  const labelCls = 'block text-[12px] sm:text-[13px] font-semibold text-slate-700 mb-1.5';
+    'w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg bg-white text-gray-800 placeholder:text-gray-400 ' +
+    'focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] hover:border-gray-300 transition ' +
+    'disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed';
+  const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-gray-700 mb-1.5';
 
   return (
-    <div className="relative overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">
-      {/* Aviation-themed top accent bar */}
-      <div className="h-1 w-full bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-500" />
+    <div className="bg-white rounded-lg border border-gray-200">
+      {/* Top accent bar — solid, muted green */}
+      <div className="h-0.5 w-full bg-[rgb(97,118,101)]" />
 
       <div className="p-4 sm:p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 shrink-0">
+        <div className="flex items-center gap-2.5 mb-4">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[rgb(97,118,101)]/10 text-[rgb(97,118,101)] shrink-0">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                 d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
             </svg>
           </span>
-          <h2 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider">
+          <h2 className="text-xs sm:text-sm font-semibold text-gray-700 uppercase tracking-wide">
             Payment Info
           </h2>
         </div>
 
-        <div className="border-t border-dashed border-slate-300 mb-5" />
+        <div className="border-t border-dashed border-gray-200 mb-5" />
 
         {/* ---------- CURRENT CARD ---------- */}
         <SectionTitle
@@ -256,28 +256,24 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
           }
         />
 
-        {/* Premium "credit card" panel on lg+, stacked fields on smaller */}
-        <div className="mb-8 rounded-2xl bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 p-4 sm:p-5 shadow-md relative overflow-hidden">
-          {/* decorative circles */}
-          <div className="pointer-events-none absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10" />
-          <div className="pointer-events-none absolute -right-2 top-12 w-20 h-20 rounded-full bg-white/10" />
-
-          <div className="relative flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2 text-white">
+        {/* Flat "saved card" panel */}
+        <div className="mb-8 rounded-lg border border-gray-200 bg-gray-50/60 p-4 sm:p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2 text-gray-600">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
                   d="M3 10h18M7 15h1m4 0h1m4 0h1M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
               </svg>
-              <span className="text-[11px] uppercase tracking-widest font-semibold text-white/80">
+              <span className="text-[11px] uppercase tracking-widest font-medium text-gray-500">
                 Current Card
               </span>
             </div>
-            <span className="text-[11px] font-bold text-white/90 bg-white/15 border border-white/20 rounded-full px-2.5 py-0.5">
+            <span className="text-[11px] font-medium text-gray-700 bg-white border border-gray-200 rounded-full px-2.5 py-0.5">
               {booking.card_type || '—'}
             </span>
           </div>
 
-          <div className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <RevealField
               label="Card Holder"
               value={booking.card_holder_name || ''}
@@ -330,14 +326,14 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
             />
             {/* Card Brand — always visible */}
             <div>
-              <label className="block text-[10px] uppercase tracking-wider font-semibold text-white/70 mb-1">
+              <label className="block text-[10px] uppercase tracking-wider font-medium text-gray-500 mb-1">
                 Card Brand
               </label>
               <input
                 type="text"
                 value={booking.card_type || '-'}
                 disabled
-                className="w-full px-3 py-2 text-sm rounded-lg bg-white/10 text-white border border-white/20 font-mono tracking-wider disabled:cursor-not-allowed"
+                className="w-full px-3 py-2 text-sm rounded-lg bg-white text-gray-800 border border-gray-200 font-mono tracking-wider disabled:cursor-not-allowed"
               />
             </div>
           </div>
@@ -355,13 +351,13 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
                 </svg>
               }
               right={
-                <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500 italic">
+                <span className="text-[10px] sm:text-[11px] font-medium text-gray-500">
                   Optional — leave blank to keep current card
                 </span>
               }
             />
 
-            <div className="rounded-xl border border-dashed border-sky-300 bg-sky-50/40 p-3 sm:p-4">
+            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50/40 p-3 sm:p-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 <div>
                   <label className={labelCls}>Card Brand</label>
@@ -449,10 +445,10 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
                 onClick={handleSave}
                 disabled={saving}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5
-                           bg-gradient-to-r from-sky-600 to-blue-600 text-white text-sm font-semibold
-                           rounded-lg shadow-sm hover:from-sky-700 hover:to-blue-700 hover:shadow-md
-                           active:scale-[0.98] transition-all
-                           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-sm"
+                           bg-[rgb(97,118,101)] text-white text-sm font-medium
+                           rounded-lg hover:bg-[rgb(80,100,85)]
+                           active:scale-[0.98] transition
+                           disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />

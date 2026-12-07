@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import CcaModel from '../../models/Bookings/cca.model';
+import { CardType } from '../../models/ManageMasters/CardType.model';
 import cloudinary from '../../config/cloudinary';
 import { sendEmail } from '../../services/email.service';
 
@@ -116,7 +117,8 @@ export const getCca = async (req: Request, res: Response) => {
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
     const isAdmin = isAdminRequest(req);
-    return res.json({ success: true, data: responseData(booking, cca, isAdmin, isAdmin) });
+    const cardTypes = await CardType.find({ card_type_status: 'Enabled', delete_status: false }).select('card_type_name').lean();
+    return res.json({ success: true, data: { ...responseData(booking, cca, isAdmin, isAdmin), card_types: cardTypes.map((card) => card.card_type_name) } });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -170,7 +172,8 @@ export const getPublicCca = async (req: Request, res: Response) => {
   try {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
-    return res.json({ success: true, data: responseData(result.booking, result.cca) });
+    const cardTypes = await CardType.find({ card_type_status: 'Enabled', delete_status: false }).select('card_type_name').lean();
+    return res.json({ success: true, data: { ...responseData(result.booking, result.cca), card_types: cardTypes.map((card) => card.card_type_name) } });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
