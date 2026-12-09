@@ -707,7 +707,7 @@ export const createAssignBookingStatus = async (req: Request, res: Response) => 
       roleDoc = await Role.findOne({
         role_name: role_id,
         $or: [{ delete_status: 'False' }, { delete_status: false }, { delete_status: { $exists: false } }],
-      });
+      } as any);
     }
 
     if (role_id && !roleDoc) {
@@ -761,7 +761,7 @@ export const updateAssignBookingStatus = async (req: Request, res: Response) => 
     if (typeof role_id === 'string' && /^[a-fA-F0-9]{24}$/.test(role_id)) {
       roleDoc = await Role.findById(role_id);
     } else if (role_id) {
-      roleDoc = await Role.findOne({ role_name: role_id, delete_status: false });
+      roleDoc = await Role.findOne({ role_name: role_id, delete_status: false } as any);
     }
 
     if (role_id && !roleDoc) {
@@ -857,7 +857,7 @@ export const getRolesForAssignBooking = async (_req: Request, res: Response) => 
     console.log('[getRolesForAssignBooking] count delete_status="False":',
       withFalseString);
 
-    const withFalseBoolean = await Role.countDocuments({ delete_status: false });
+    const withFalseBoolean = await Role.countDocuments({ delete_status: false } as any);
     console.log('[getRolesForAssignBooking] count delete_status=false:',
       withFalseBoolean);
 
@@ -867,7 +867,7 @@ export const getRolesForAssignBooking = async (_req: Request, res: Response) => 
         { delete_status: false },
         { delete_status: { $exists: false } },
       ],
-    })
+    } as any)
       .select('role_id role_name _id delete_status')
       .sort({ role_name: 1 });
 
