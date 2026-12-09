@@ -32,21 +32,6 @@ return (
         }}
       />
 
-      {/* Brand */}
-      <div className="relative z-10 flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-lg bg-white/15 border border-white/25 text-white">
-          <PlaneIcon className="w-5 h-5" />
-        </span>
-        <span className="leading-none">
-          <strong className="block text-sm font-semibold tracking-[0.18em] text-white">
-            FARESOVISTA
-          </strong>
-          <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-white/60">
-            AIRLINE OPERATIONS CRM
-          </small>
-        </span>
-      </div>
-
       {/* Message */}
       <div className="relative z-10 max-w-xl py-[10vh]">
         <p className="mb-4 text-[10px] font-semibold tracking-[0.25em] text-white/70">
@@ -74,21 +59,6 @@ return (
     {/* ---------- Right Section — Error card ---------- */}
     <section className="relative flex min-h-screen min-w-0 flex-col justify-center overflow-x-hidden bg-white px-6 py-10 sm:px-10 lg:px-16 xl:px-24">
       {/* Mobile brand */}
-      <div className="mb-12 flex lg:hidden">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-[rgb(97,118,101)] text-white">
-            <PlaneIcon className="w-5 h-5" />
-          </span>
-          <span className="leading-none">
-            <strong className="block text-sm font-semibold tracking-[0.18em] text-black">
-              FARESOVISTA
-            </strong>
-            <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-black/60">
-              AIRLINE OPERATIONS CRM
-            </small>
-          </span>
-        </div>
-      </div>
 
       <div className="m-auto w-full max-w-md">
         <div className="bg-white rounded-lg border border-gray-200">

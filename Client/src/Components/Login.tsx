@@ -35,24 +35,6 @@ const EyeIcon = ({ visible }: { visible: boolean }) => (
   </svg>
 );
 
-const BrandLockup = () => (
-  <div className="flex items-center gap-3">
-    <img
-      src="/faresovista-logo.png"
-      alt="Faresovista"
-      className="size-10 rounded-lg object-cover ring-1 ring-white/20"
-    />
-    <span className="leading-none">
-      <strong className="block text-sm font-semibold tracking-[0.18em] text-white">
-        FARESOVISTA
-      </strong>
-      <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-white/60">
-        AIRLINE OPERATIONS CRM
-      </small>
-    </span>
-  </div>
-);
-
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -144,10 +126,6 @@ const Login: React.FC = () => {
       {/* flat dark scrim — no gradient overlays, no arcs */}
       <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
 
-      <div className="relative z-10">
-        <BrandLockup />
-      </div>
-
       <div className="relative z-10 max-w-xl py-[10vh]">
         <p className="mb-4 text-[10px] font-semibold tracking-[0.25em] text-white/70">
           TRAVEL &amp; AIRLINE OPERATIONS
@@ -173,24 +151,6 @@ const Login: React.FC = () => {
     {/* ---------- Right Section — Form ---------- */}
     <section className="relative flex min-h-screen min-w-0 flex-col justify-center overflow-x-hidden bg-white px-6 py-10 sm:px-10 lg:px-16 xl:px-24">
       {/* Mobile brand */}
-      <div className="mb-12 flex lg:hidden">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-[rgb(97,118,101)] text-white">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
-          </span>
-          <span className="leading-none">
-            <strong className="block text-sm font-semibold tracking-[0.18em] text-black">
-              FARESOVISTA
-            </strong>
-            <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-black/60">
-              AIRLINE OPERATIONS CRM
-            </small>
-          </span>
-        </div>
-      </div>
 
       <div className="m-auto w-full max-w-md">
         <div className="mb-8">
@@ -228,7 +188,7 @@ const Login: React.FC = () => {
               <input
                 autoComplete="username"
                 type="text"
-                placeholder="you@faresovista.com"
+                placeholder="you@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}

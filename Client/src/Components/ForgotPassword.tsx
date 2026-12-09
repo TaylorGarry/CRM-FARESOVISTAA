@@ -18,22 +18,6 @@ const PlaneIcon = ({ className = 'size-5' }: { className?: string }) => (
   </svg>
 );
 
-const BrandLockup = () => (
-  <div className="flex items-center gap-3">
-    <span className="grid size-10 place-items-center rounded-lg bg-white/15 border border-white/25 text-white">
-      <PlaneIcon />
-    </span>
-    <span className="leading-none">
-      <strong className="block text-sm font-semibold tracking-[0.18em] text-white">
-        FARESOVISTA
-      </strong>
-      <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-white/60">
-        AIRLINE OPERATIONS CRM
-      </small>
-    </span>
-  </div>
-);
-
 const ForgotPassword: React.FC = () => {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -79,10 +63,6 @@ return (
         }}
       />
 
-      <div className="relative z-10">
-        <BrandLockup />
-      </div>
-
       <div className="relative z-10 max-w-xl py-[10vh]">
         <p className="mb-4 text-[10px] font-semibold tracking-[0.25em] text-white/70">
           ACCOUNT RECOVERY
@@ -107,21 +87,6 @@ return (
 
     {/* ---------- Right Section — Form ---------- */}
     <section className="relative flex min-h-screen min-w-0 flex-col justify-center overflow-x-hidden bg-white px-6 py-10 sm:px-10 lg:px-16 xl:px-24">
-      <div className="mb-12 flex lg:hidden">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-[rgb(97,118,101)] text-white">
-            <PlaneIcon />
-          </span>
-          <span className="leading-none">
-            <strong className="block text-sm font-semibold tracking-[0.18em] text-black">
-              FARESOVISTA
-            </strong>
-            <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-black/60">
-              AIRLINE OPERATIONS CRM
-            </small>
-          </span>
-        </div>
-      </div>
 
       <div className="m-auto w-full max-w-md">
         <div className="mb-8">
@@ -170,7 +135,7 @@ return (
                   </span>
                   <input
                     type="email"
-                    placeholder="you@faresovista.com"
+                    placeholder="you@gmail.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={isLoading}
