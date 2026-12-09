@@ -5,28 +5,41 @@ import { Role } from '../models/Auth/Role.model';
 import { RolePermission } from '../models/Auth/RolePermission.model';
 import { Module } from '../models/Auth/Module.model';
 import { Submodule } from '../models/Auth/Submodule.model';
+import { formatAddedBy } from '../services/addByDisplay.service';
 
 const actor = (req: AuthRequest) => req.user?.user_login || 'system';
 const id = (value: string) => Number.parseInt(value, 10);
 
-export const listRoles = async (_req: AuthRequest, res: Response) => {
+export const listRoles = async (req: AuthRequest, res: Response) => {
   // Include older records that were inserted without the default delete_status field.
-  const roles = await Role.find({ delete_status: { $ne: 'True' } }).sort({ role_name: 1 }).select('-__v');
-  const data = roles.map(role => {
+  const page = Number(req.query.page);
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 10));
+  const search = String(req.query.search || '').trim();
+  const filter: Record<string, any> = { delete_status: { $ne: 'True' } };
+  if (search) filter.$or = [
+    { role_name: { $regex: search, $options: 'i' } },
+    { department_role: { $regex: search, $options: 'i' } },
+  ];
+  const rolesQuery = Role.find(filter).sort({ role_name: 1 }).select('-__v');
+  const [roles, total] = await Promise.all([
+    page > 0 ? rolesQuery.skip((page - 1) * limit).limit(limit) : rolesQuery,
+    Role.countDocuments(filter),
+  ]);
+  const data = await formatAddedBy(roles.map(role => {
     const value = role.toObject() as unknown as Record<string, unknown>;
     return {
       ...value,
       status: value.status || value.role_status || 'Enabled',
       delete_status: value.delete_status || 'False'
     };
-  });
-  res.json({ success: true, data });
+  }));
+  res.json({ success: true, data, ...(page > 0 ? { total, page, limit } : {}) });
 };
 
 export const listDeletedRoles = async (_req: AuthRequest, res: Response) => {
-  const roles = await Role.find({ delete_status: 'True' })
+  const roles = await formatAddedBy(await Role.find({ delete_status: 'True' })
     .sort({ delete_date: -1, role_id: 1 })
-    .select('-__v');
+    .select('-__v'));
   res.setHeader('Cache-Control', 'no-store');
   res.json({ success: true, data: roles, count: roles.length });
 };
@@ -118,9 +131,25 @@ export const listSubmodules = async (req: AuthRequest, res: Response) => {
   res.json({ success: true, data: submodules });
 };
 
-export const listPermissions = async (_req: AuthRequest, res: Response) => {
-  const permissions = await RolePermission.find({ delete_status: 'False' }).select('-__v');
-  res.json({ success: true, data: permissions });
+export const listPermissions = async (req: AuthRequest, res: Response) => {
+  const paged = req.query.page !== undefined;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 10));
+  const search = String(req.query.search || '').trim();
+  const filter: Record<string, any> = { delete_status: 'False' };
+  if (search) {
+    const matchingRoles = await Role.find({ role_name: { $regex: search, $options: 'i' } }).select('role_id').lean();
+    filter.roleper_roleid = { $in: matchingRoles.map(role => String(role.role_id)) };
+  }
+  const [permissionQuery, total, assignedRoleIds] = await Promise.all([
+    (paged
+      ? RolePermission.find(filter).sort({ roleper_roleid: 1 }).skip((page - 1) * limit).limit(limit)
+      : RolePermission.find(filter)).select('-__v'),
+    RolePermission.countDocuments(filter),
+    RolePermission.distinct('roleper_roleid', { delete_status: 'False' }),
+  ]);
+  const permissions = await formatAddedBy(permissionQuery);
+  res.json({ success: true, data: permissions, ...(paged ? { total, page, limit } : {}), assignedRoleIds });
 };
 
 export const savePermission = async (req: AuthRequest, res: Response) => {

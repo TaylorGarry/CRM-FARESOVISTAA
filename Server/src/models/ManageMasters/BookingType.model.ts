@@ -23,7 +23,7 @@ const BookingTypeSchema = new Schema<IBookingType>(
       type: String,
       enum: ['Enabled', 'Disabled'],
       default: 'Enabled',
-    },
+    },  
     add_by: { type: String, ref: 'User' },
     add_date: { type: Date, default: Date.now },
     update_by: { type: String, ref: 'User' },

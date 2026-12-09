@@ -38,6 +38,8 @@ export const hasRoutePermission = (allowedPaths: Set<string>, path: string) => {
       normalizedPath.startsWith('/bookings/view/') ||
       normalizedPath.startsWith('/bookings/edit/') ||
       normalizedPath.startsWith('/bookings/assign/') ||
+      normalizedPath === '/bookings/upcoming-travels' ||
+      normalizedPath.startsWith('/bookings/ticketing/') ||
       /^\/bookings\/[^/]+\/cca$/.test(normalizedPath)
     )
   ) {

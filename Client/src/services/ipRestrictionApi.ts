@@ -25,6 +25,9 @@ export interface IpRestrictionPayload {
 interface IpListResponse {
   success: boolean;
   count: number;
+  total: number;
+  page: number;
+  limit: number;
   data: IpRestrictionRecord[];
 }
 
@@ -40,8 +43,8 @@ interface IpDeleteResponse {
 }
 
 export const ipRestrictionApi = {
-  getAll: () =>
-    api.get<IpListResponse>('/ip-restrictions/allowed-ip'),
+  getAll: (params?: { page?: number; limit?: number }) =>
+    api.get<IpListResponse>('/ip-restrictions/allowed-ip', { params }),
 
   create: (data: IpRestrictionPayload) =>
     api.post<IpMutationResponse>('/ip-restrictions/restrict-ip', data),

@@ -34,6 +34,18 @@ export interface Source {
   delete_status?: boolean;
 }
 
+export interface Merchant {
+  _id: string;
+  merchant_name: string;
+  charge_percentage: number;
+  merchant_status: MasterStatus;
+  add_by?: string;
+  add_date?: string;
+  update_by?: string;
+  update_date?: string;
+  delete_status?: boolean;
+}
+
 export interface CardType {
   _id: string;
   card_type_name: string;
@@ -72,7 +84,7 @@ export interface SaleType {
 
 export interface AssignBookingStatus {
   _id: string;
-  role_id: string | { _id: string; role_id?: string; role_name: string };
+  role_id?: string | { _id: string; role_id?: string; role_name: string };
   role_name?: string;
   bookingstatusname: string;
   color: string;

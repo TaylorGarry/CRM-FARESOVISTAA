@@ -74,6 +74,17 @@ export interface IBooking extends Document {
   issuance_fee?: number;
   arc?: string;
   net_mco?: number;
+  doi_doc?: string;
+  merchant?: string;
+  merchant_charge_percentage?: number;
+  charged_on?: 'Total Amount' | 'Total Charged';
+  ticketing_pax_count?: number;
+  company_card?: string;
+  transaction_id?: string;
+  charged_time?: string;
+  decline_time?: string;
+  charged_merchant?: string;
+  no_of_attempts?: number;
 
   // Status & remarks (remarks here is the *latest* remark, not history)
   booking_status: string;
@@ -171,6 +182,17 @@ const BookingSchema = new Schema<IBooking>(
     issuance_fee: { type: Number, default: 0 },
     arc: { type: String, trim: true, default: '' },
     net_mco: { type: Number, default: 0 },
+    doi_doc: { type: String, trim: true, default: '' },
+    merchant: { type: String, trim: true, default: '' },
+    merchant_charge_percentage: { type: Number, min: 0, max: 100, default: 0 },
+    charged_on: { type: String, enum: ['Total Amount', 'Total Charged'], default: 'Total Amount' },
+    ticketing_pax_count: { type: Number, default: 0 },
+    company_card: { type: String, trim: true, default: '' },
+    transaction_id: { type: String, trim: true, default: '' },
+    charged_time: { type: String, trim: true, default: '' },
+    decline_time: { type: String, trim: true, default: '' },
+    charged_merchant: { type: String, trim: true, default: '' },
+    no_of_attempts: { type: Number, default: 0 },
 
     booking_status: { type: String, required: true, trim: true, default: 'New Booking' },
     remarks: { type: String, default: '' },

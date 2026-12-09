@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IAssignBookingStatus extends Document {
-  role_id: string;
+  role_id?: string;
   bookingstatusname: string;
   color: string;
   status: 'Enabled' | 'Disabled';
@@ -18,7 +18,6 @@ const AssignBookingStatusSchema = new Schema<IAssignBookingStatus>(
   {
     role_id: {
       type: String,
-      required: [true, 'Role/Department is required'],
       ref: 'Role',
     },
     bookingstatusname: {

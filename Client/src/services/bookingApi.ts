@@ -61,6 +61,17 @@ export interface BookingRecord {
   issuance_fee?: number;
   arc?: string;
   net_mco?: number;
+  doi_doc?: string;
+  merchant?: string;
+  merchant_charge_percentage?: number;
+  charged_on?: 'Total Amount' | 'Total Charged';
+  ticketing_pax_count?: number;
+  company_card?: string;
+  transaction_id?: string;
+  charged_time?: string;
+  decline_time?: string;
+  charged_merchant?: string;
+  no_of_attempts?: number;
 
   booking_status: string;
   cca_status?: 'DRAFT' | 'SENT' | 'DONE' | 'NOT SENT';
@@ -76,6 +87,7 @@ export interface BookingRecord {
   add_by?: string | null;
   assign_by?: string | null;
   assign_to?: string | null;
+  assign_department?: string | null;
   add_date?: string;
   update_by?: string | null;
   update_date?: string | null;
@@ -158,8 +170,8 @@ export interface CcaContent {
 }
 
 export interface CcaData {
-  booking: Pick<BookingRecord, '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'card_type' | 'card_holder_name' | 'card_expiry_month' | 'card_expiry_year' | 'pax' | 'trip_type' | 'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' | 'billing_address'> & { card_last4?: string; customer_email?: string };
-  cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; card_type?: string; cardholder_name?: string; card_last4?: string; expiration_month?: string; expiration_year?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; supporting_documents?: { name: string; url: string }[]; };
+  booking: Pick<BookingRecord, '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'pax' | 'trip_type' | 'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' | 'billing_address'> & { customer_email?: string };
+  cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; payment_option?: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; supporting_documents?: { name: string; url: string }[]; };
   content: CcaContent;
 }
 
@@ -231,6 +243,10 @@ interface AssignmentListResponse {
 /* ------------------------------------------------------------------ */
 
 export const bookingApi = {
+  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string }) =>
+    api.post<{ success: boolean; data: BookingEmailRecord }>(`/bookings/${id}/emails`, payload),
+
+  getEmails: (id: string) => api.get<{ success: boolean; data: BookingEmailRecord[] }>(`/bookings/${id}/emails`),
   getAll: (params?: {
     page?: number;
     limit?: number;
@@ -241,6 +257,7 @@ export const bookingApi = {
     email?: string;
     user_agent?: string;
     booking_status?: string;
+    upcoming_from?: string;
     from_date?: string;
     to_date?: string;
   }) => api.get<ListResponse>('/bookings', { params }),
@@ -281,6 +298,7 @@ export const bookingApi = {
   createAssignment: (data: {
     booking_id: string;
     department: string;
+    assign_to: string;
     booking_status: string;
     remarks: string;
     itinerary_html?: string;
@@ -309,6 +327,9 @@ export const bookingApi = {
   updateBookingInfo: (id: string, data: Partial<BookingPayload>) =>
     api.patch<ItemResponse>(`/bookings/${id}/booking-info`, data),
 
+  updateTicketingInfo: (id: string, data: Partial<BookingPayload>) =>
+    api.patch<ItemResponse>(`/bookings/${id}/ticketing-info`, data),
+
   updateItinerary: (id: string, itinerary_html: string) =>
     api.patch<ItemResponse>(`/bookings/${id}/itinerary`, { itinerary_html }),
 
@@ -335,5 +356,38 @@ deleteItineraryImage: (publicId: string) =>
   getCca: (id: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/booking/${id}`),
   sendCca: (id: string, data?: Partial<CcaData['cca']>) => api.post<{ success: boolean; message: string; data: CcaData }>(`/cca/booking/${id}/send`, data),
   getPublicCca: (token: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/public/${token}`),
-  submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string }>(`/cca/public/${token}/submit`, formData),
+  submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string; data?: { paymentUrl?: string } }>(`/cca/public/${token}/submit`, formData),
+  getCustomerPayment: (token: string) => api.get<{ success: boolean; data: CustomerPaymentData }>(`/cca/customer-payment/${token}`),
+  saveCustomerPaymentDetails: (token: string, data: Omit<CustomerPaymentData, 'paymentOption' | 'status' | 'expiresAt' | 'returnUrl'>) => api.post<{ success: boolean; message: string; data: { returnUrl: string } }>(`/cca/customer-payment/${token}/save`, data),
+  finalizePublicCca: (token: string, data: { customer_link_token: string }) => api.post<{ success: boolean; message: string }>(`/cca/public/${token}/finalize`, data),
 };
+
+export interface CustomerPaymentData {
+  pnr: string;
+  amount: number;
+  customerEmail: string;
+  passengerName: string;
+  billingPhone: string;
+  billingAddress: string;
+  // --- NEW: card fields captured when paymentOption === 'GIVE_CARD_DETAILS' ---
+  cardNumber?: string;
+  expiration?: string;
+  cvv?: string;
+  // --------------------------------------------------------------------------
+  paymentOption: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS';
+  status: 'PENDING' | 'DETAILS_SAVED' | 'COMPLETED' | 'EXPIRED';
+  expiresAt: string;
+  returnUrl: string;
+}
+
+export interface BookingEmailRecord {
+  _id: string;
+  booking_id: string;
+  pnr: string;
+  subject: string;
+  to: string;
+  template_name: string;
+  sent_by: string;
+  sent_at: string;
+}
+

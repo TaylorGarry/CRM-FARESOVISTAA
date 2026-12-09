@@ -103,6 +103,7 @@ const accessMenu: MenuItem[] = [
       { sub_id: 14, sub_name: 'Email Template',         sub_page: '/master/email-templates' },
       { sub_id: 15, sub_name: 'Manage Sale Types',      sub_page: '/master/sale-types' },
       { sub_id: 16, sub_name: 'Assign Booking Status',  sub_page: '/master/assign-booking-status' },
+      { sub_id: 24, sub_name: 'Merchants',               sub_page: '/master/merchants' },
     ],
   },
   // {
@@ -126,6 +127,11 @@ const accessMenu: MenuItem[] = [
       sub_id: 7,
       sub_name: 'Add Booking',
       sub_page: '/bookings/new',
+    },
+    {
+      sub_id: 23,
+      sub_name: 'Upcoming Travels',
+      sub_page: '/bookings/upcoming-travels',
     },
     {
       sub_id: 18,

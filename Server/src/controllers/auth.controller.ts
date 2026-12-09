@@ -8,6 +8,7 @@ import { createUserHistory, updateUserHistoryLogout, getActiveBreak, disableBrea
 import { AuthRequest } from '../types';
 import { hashPassword, isHashedPassword, verifyPassword } from '../utils/password';
 import { isAdminRequest } from '../middleware/admin.middleware';
+import { formatAddedBy } from '../services/addByDisplay.service';
 
 const normalizePersonName = (value: unknown): string =>
   String(value ?? '').trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`);
@@ -254,25 +255,29 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
 
     const normalizedGender = gender || user_gender;
     const normalizedDob = dob || user_dob;
-    if (!user_login || !user_password || !user_email || !normalizedName || !normalizedGender) {
-      res.status(400).json({ success: false, message: 'Name, username, email, gender and password are required' });
+    const normalizedLogin = String(user_login || '').trim();
+    const normalizedEmail = String(user_email || '').trim().toLowerCase();
+    const requiredFields: [string, unknown][] = [
+      ['Name', normalizedName], ['Username', user_login], ['Email', user_email],
+      ['Gender', normalizedGender], ['Password', user_password],
+    ];
+    const missingFields = requiredFields.filter(([, value]) => !String(value || '').trim()).map(([label]) => label);
+    if (missingFields.length) {
+      res.status(400).json({ success: false, message: `Required field${missingFields.length > 1 ? 's are' : ' is'} missing: ${missingFields.join(', ')}.` });
       return;
     }
 
-    // PHP: Check if user already exists
-    // $check = mysqli_query($conn, "SELECT * FROM tbl_users WHERE user_login = '$user_login' OR user_email = '$user_email'");
-    const existingUser = await User.findOne({
-      $or: [
-        { user_login: user_login },
-        { user_email: user_email }
-      ]
-    });
-
-    if (existingUser) {
-      res.status(400).json({
-        success: false,
-        message: 'Username or email already exists'
-      });
+    const duplicateChecks = [
+      { field: 'Username', query: { user_login: new RegExp(`^${normalizedLogin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
+      { field: 'Email', query: { user_email: new RegExp(`^${normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } },
+      ...(mobile ? [{ field: 'Mobile number', query: { mobile: String(mobile).trim() } }] : []),
+    ];
+    const duplicates: string[] = [];
+    for (const check of duplicateChecks) {
+      if (await User.exists(check.query)) duplicates.push(check.field);
+    }
+    if (duplicates.length) {
+      res.status(409).json({ success: false, message: `Cannot create user: ${duplicates.join(' and ')} ${duplicates.length > 1 ? 'are' : 'is'} already used by another user. Please enter a different value.` });
       return;
     }
 
@@ -289,9 +294,9 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
     // insert($conn, 'tbl_users', $data);
 
     const newUser = new User({
-      user_login,
+      user_login: normalizedLogin,
       user_password, // Plain text like PHP (will be hashed in production)
-      user_email,
+      user_email: normalizedEmail,
       user_name: normalizedName,
       user_role: user_role || 'User',
       gender: normalizedGender,
@@ -303,7 +308,7 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
       delete_status: delete_status || 'False',
       code: '',
       forgot_date: null,
-      add_by: req.user?.user_login || 'system'
+      add_by: `${req.user?.user_name || req.user?.user_login || 'system'} (${req.user?.user_login || 'system'})`
     });
 
     await newUser.save();
@@ -327,9 +332,18 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
 
   } catch (error) {
     console.error('Create user error:', error);
+    const mongoError = error as { code?: number; keyPattern?: Record<string, number> };
+    if (mongoError?.code === 11000) {
+      const fieldLabels: Record<string, string> = {
+        user_login: 'Username', user_email: 'Email', mobile: 'Mobile number', user_id: 'User ID',
+      };
+      const duplicateFields = Object.keys(mongoError.keyPattern || {}).map((field) => fieldLabels[field] || field);
+      res.status(409).json({ success: false, message: `${duplicateFields.join(' and ') || 'A unique field'} already exists. Please use a different value.` });
+      return;
+    }
     res.status(500).json({
       success: false,
-      message: 'Failed to create user',
+      message: 'Unable to create user because the submitted data could not be saved.',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
   }
@@ -339,15 +353,59 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
 export const getUsers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const includeDeleted = req.query.includeDeleted === 'true';
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 10));
+    const search = String(req.query.search || '').trim();
     // Keep deleted-user listing on this established route so it cannot be
     // mistaken for the /users/:id route by older Express processes.
-    const userQuery = User.find({ delete_status: includeDeleted ? 'True' : 'False' });
-    const users = await userQuery.select('-user_password -__v');
+    const filter: Record<string, any> = { delete_status: includeDeleted ? 'True' : 'False' };
+    if (search) {
+      filter.$or = [
+        { user_name: { $regex: search, $options: 'i' } },
+        { user_email: { $regex: search, $options: 'i' } },
+        { mobile: { $regex: search, $options: 'i' } },
+        { user_login: { $regex: search, $options: 'i' } },
+      ];
+      const matchingRoles = await Role.find({ role_name: { $regex: search, $options: 'i' } }).select('role_id').lean();
+      if (matchingRoles.length) filter.$or.push({ user_role: { $in: matchingRoles.map(role => String(role.role_id)) } });
+    }
+    const [pageUsers, total] = await Promise.all([
+      User.aggregate([
+        { $match: filter },
+        {
+          $lookup: {
+            from: Role.collection.name,
+            let: { userRole: '$user_role' },
+            pipeline: [{
+              $match: {
+                $expr: {
+                  $or: [
+                    { $eq: [{ $toString: '$role_id' }, '$$userRole'] },
+                    { $eq: ['$role_name', '$$userRole'] },
+                  ],
+                },
+              },
+            }],
+            as: 'assignedRole',
+          },
+        },
+        { $addFields: { departmentSort: { $ifNull: [{ $arrayElemAt: ['$assignedRole.role_name', 0] }, '$user_role'] } } },
+        { $sort: { departmentSort: 1, user_name: 1, user_id: 1 } },
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        { $project: { user_password: 0, __v: 0, assignedRole: 0, departmentSort: 0 } },
+      ]),
+      User.countDocuments(filter),
+    ]);
+    const users = await formatAddedBy(pageUsers);
 
     res.status(200).json({
       success: true,
       data: users,
-      count: users.length
+      count: users.length,
+      total,
+      page,
+      limit,
     });
 
   } catch (error) {
@@ -362,9 +420,9 @@ export const getUsers = async (req: AuthRequest, res: Response): Promise<void> =
 export const getDeletedUsers = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     res.setHeader('Cache-Control', 'no-store');
-    const users = await User.find({ delete_status: 'True' })
+    const users = await formatAddedBy(await User.find({ delete_status: 'True' })
       .select('-user_password -webmail_password -__v')
-      .sort({ delete_date: -1, user_id: 1 });
+      .sort({ delete_date: -1, user_id: 1 }));
 
     res.status(200).json({ success: true, data: users, count: users.length });
   } catch (error) {

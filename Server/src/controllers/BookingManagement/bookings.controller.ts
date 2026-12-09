@@ -6,6 +6,7 @@ import CcaModel from '../../models/Bookings/cca.model';
 import { Role } from '../../models/Auth/Role.model';
 import { User } from '../../models/Auth/User.model';
 import { verifyToken } from '../../services/token.service';
+import { formatAddedBy } from '../../services/addByDisplay.service';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -34,6 +35,15 @@ const getUser = (req: Request): AuthUser => {
 };
 
 const getUserId = (req: Request): string => String(getUser(req).user_id);
+
+const departureTimestamp = (value: unknown): number => {
+  const raw = String(value ?? '').trim();
+  const usDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
+  const parsed = usDate
+    ? new Date(Number(usDate[3]), Number(usDate[1]) - 1, Number(usDate[2])).getTime()
+    : Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+};
 
 const getUserDepartments = async (req: Request): Promise<string[]> => {
   const user = getUser(req);
@@ -255,11 +265,6 @@ const getMissingRequiredBookingFields = (body: any): string[] => {
   if (!hasNumber(body.mco)) missing.push('MCO');
   if (!hasNumber(body.airline_fee)) missing.push('Airline Fee');
   if (!hasText(body.currency)) missing.push('Currency');
-  if (!hasText(body.card_number)) missing.push('Card Number');
-  if (!hasText(body.card_holder_name)) missing.push('Card Holder Name');
-  if (!hasText(body.card_type)) missing.push('Select Card');
-  if (!hasText(body.card_expiry_year)) missing.push('Card Expiry Year');
-  if (!hasText(body.card_expiry_month)) missing.push('Card Expiry Month');
   if (!hasText(body.booking_status)) missing.push('Booking Status');
 
   return missing;
@@ -412,6 +417,30 @@ export const getBookings = async (
       }
     }
 
+    const upcomingFrom = String(req.query.upcoming_from || '');
+    const validUpcomingFrom = /^\d{4}-\d{2}-\d{2}$/.test(upcomingFrom);
+    if (validUpcomingFrom) {
+      const upcomingStart = new Date(`${upcomingFrom}T00:00:00.000Z`);
+      filter.$expr = {
+        $gte: [
+          {
+            $ifNull: [
+              {
+                $dateFromString: {
+                  dateString: { $convert: { input: '$departure_date', to: 'string', onError: '', onNull: '' } },
+                  format: '%m/%d/%Y',
+                  onError: null,
+                  onNull: null,
+                },
+              },
+              { $convert: { input: '$departure_date', to: 'date', onError: null, onNull: null } },
+            ],
+          },
+          upcomingStart,
+        ],
+      };
+    }
+
     const visibilityFilter = await getBookingVisibilityFilter(req);
     if (visibilityFilter) {
       const searchFilter = filter.$or;
@@ -422,13 +451,22 @@ export const getBookings = async (
       ];
     }
 
-    const [records, total] = await Promise.all([
-      BookingModel.find(filter)
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit),
-      BookingModel.countDocuments(filter),
-    ]);
+    let records: any[];
+    let total: number;
+    if (validUpcomingFrom) {
+      const futureBookings = await BookingModel.find(filter).lean();
+      futureBookings.sort((left, right) => departureTimestamp(left.departure_date) - departureTimestamp(right.departure_date));
+      total = futureBookings.length;
+      records = futureBookings.slice((page - 1) * limit, page * limit);
+    } else {
+      [records, total] = await Promise.all([
+        BookingModel.find(filter)
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit),
+        BookingModel.countDocuments(filter),
+      ]);
+    }
 
     const assignmentRows = await AssignmentHistoryModel.find({
       booking_id: { $in: records.map(record => String(record._id)) },
@@ -449,12 +487,14 @@ export const getBookings = async (
     const data = records.map(record => {
       const assignment = latestAssignmentByBooking.get(String(record._id));
       return {
-        ...record.toObject(),
+        ...(typeof record.toObject === 'function' ? record.toObject() : record),
         assign_by: assignment?.assign_by_name || 'N/A',
         assign_to: assignment?.assign_to_name || 'N/A',
+        assign_department: assignment?.department || '',
         cca_status: ccaStatusByBooking.get(String(record._id)) || 'NOT SENT',
       };
     });
+    const formattedData = await formatAddedBy(data);
 
     return res.status(200).json({
       success: true,
@@ -462,7 +502,7 @@ export const getBookings = async (
       total,
       page,
       limit,
-      data,
+      data: formattedData,
     });
   } catch (error) {
     console.error('Get bookings error:', error);
@@ -488,7 +528,7 @@ export const getBookingById = async (
       _id: id,
       delete_status: false,
       ...(visibilityFilter || {}),
-    });
+    }).select('+add_by');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -1006,6 +1046,39 @@ export const createBookingAssignment = async (
     }
 
     const departmentName = departmentRole.role_name || departmentRole.department_role;
+    const requestedAssignee = String(req.body.assign_to || '').trim();
+    let assignee: any;
+    if (departmentName.trim().toLowerCase() === 'agent') {
+      const creator = String(booking.add_by || '').trim();
+      assignee = await User.findOne({
+        $or: [{ user_id: Number(creator) }, { user_login: creator }, { user_name: creator }],
+        user_status: 'Enabled',
+        delete_status: 'False',
+      }).select('user_id user_login user_name user_role').lean();
+      if (!assignee) {
+        return res.status(400).json({ success: false, message: 'Booking creator could not be found for Agent assignment' });
+      }
+      if (requestedAssignee && requestedAssignee !== String(assignee.user_id)) {
+        return res.status(400).json({ success: false, message: 'Agent assignments can only be assigned to the booking creator' });
+      }
+    } else {
+      if (!requestedAssignee) {
+        return res.status(400).json({ success: false, message: 'Please select a person to assign this booking to' });
+      }
+      assignee = await User.findOne({ user_id: Number(requestedAssignee), user_status: 'Enabled', delete_status: 'False' })
+        .select('user_id user_login user_name user_role').lean();
+      if (!assignee) return res.status(400).json({ success: false, message: 'Invalid or inactive assignee' });
+      const assigneeRoleId = Number(assignee.user_role);
+      const assigneeRole = await Role.findOne({
+        $or: [{ role_id: assigneeRoleId }, { role_name: assignee.user_role }],
+        status: 'Enabled', delete_status: { $ne: 'True' },
+      }).select('role_name department_role').lean();
+      const assigneeDepartments = [assigneeRole?.role_name, assigneeRole?.department_role]
+        .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
+      if (!assigneeDepartments.includes(String(departmentName).trim().toLowerCase())) {
+        return res.status(400).json({ success: false, message: 'Selected person does not belong to the chosen department' });
+      }
+    }
     const assignmentItineraryHtml = String(itinerary_html || booking.itinerary_html || '');
 
     // The assignment editor can add or update itinerary images. Keep the main
@@ -1030,9 +1103,9 @@ export const createBookingAssignment = async (
       assign_by_name: getUserDisplayName(user),
       department_id: String(departmentRole._id),
       department: departmentName,
-      assign_to: '',
-      assign_to_login: '',
-      assign_to_name: '',
+      assign_to: String(assignee.user_id),
+      assign_to_login: assignee.user_login,
+      assign_to_name: assignee.user_name,
       booking_status: status,
       remarks: String(remarks).trim(),
       handled: false,
@@ -1265,6 +1338,57 @@ export const updateBookingInfo = async (req: Request, res: Response): Promise<Re
   } catch (error) {
     console.error('updateBookingInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update booking info' });
+  }
+};
+
+/* --- Ticketing page --- */
+export const updateTicketingInfo = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const booking = await BookingModel.findOne({ _id: req.params.id, delete_status: false });
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const body = req.body || {};
+    const user = getUser(req);
+    if (body.booking_status !== undefined) booking.booking_status = String(body.booking_status).trim();
+    if (body.doi_doc !== undefined) booking.doi_doc = String(body.doi_doc).trim();
+    if (body.airline_name !== undefined) booking.airline_name = String(body.airline_name).trim();
+    if (body.merchant !== undefined) booking.merchant = String(body.merchant).trim();
+    if (body.merchant_charge_percentage !== undefined) {
+      const percentage = Number(body.merchant_charge_percentage);
+      booking.merchant_charge_percentage = Number.isFinite(percentage) ? Math.min(100, Math.max(0, percentage)) : 0;
+    }
+    if (body.charged_on !== undefined) {
+      booking.charged_on = body.charged_on === 'Total Charged' ? 'Total Charged' : 'Total Amount';
+    }
+    if (body.ticket_cost !== undefined) booking.ticket_cost = Number(body.ticket_cost) || 0;
+    if (body.mco !== undefined) booking.mco = Number(body.mco) || 0;
+    if (body.issuance_fee !== undefined) booking.issuance_fee = Number(body.issuance_fee) || 0;
+    if (body.company_card !== undefined) booking.company_card = String(body.company_card).trim();
+    if (body.transaction_id !== undefined) booking.transaction_id = String(body.transaction_id).trim();
+    if (body.charged_time !== undefined) booking.charged_time = String(body.charged_time).trim();
+    if (body.decline_time !== undefined) booking.decline_time = String(body.decline_time).trim();
+    if (body.charged_merchant !== undefined) booking.charged_merchant = String(body.charged_merchant).trim();
+    if (body.no_of_attempts !== undefined) booking.no_of_attempts = Math.max(0, Number(body.no_of_attempts) || 0);
+    if (body.ticketing_pax_count !== undefined) booking.ticketing_pax_count = Math.max(0, Number(body.ticketing_pax_count) || 0);
+    if (body.net_mco !== undefined) booking.net_mco = Number(body.net_mco) || 0;
+    if (body.arc !== undefined) booking.arc = String(body.arc).trim();
+    if (body.remarks !== undefined) booking.remarks = String(body.remarks);
+
+    booking.update_by = getUserDisplayName(user);
+    booking.update_date = new Date();
+    await booking.save();
+    await writeBookingHistory({
+      bookingId: String(booking._id),
+      pnr: booking.pnr,
+      bookingStatus: booking.booking_status,
+      remarks: `System Remarks: Ticketing details updated by ${user.user_login}`,
+      user,
+      isSystem: true,
+    });
+    return res.status(200).json({ success: true, message: 'Ticketing details updated', data: booking });
+  } catch (error) {
+    console.error('updateTicketingInfo error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to update ticketing details' });
   }
 };
 
