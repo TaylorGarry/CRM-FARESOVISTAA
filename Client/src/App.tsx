@@ -35,6 +35,7 @@ import AssignmentForm from './Components/Bookings/AssignmentForm.tsx';
 import TicketingPage from './Components/Bookings/TicketingPage.tsx';
 import AssignmentsList from './Components/Bookings/AssignmentsList.tsx';
 import CcaPage from './Components/Bookings/CcaPage.tsx';
+import CustomerPaymentPage from './Components/Bookings/CustomerPaymentPage.tsx';
 import { AssignBookingStatusPage } from './Components/MangeMasters/AssignBookingStatus.tsx';
 import BreakType from './Components/Break/BreakType.tsx';
 
@@ -114,6 +115,7 @@ const App: React.FC = () => {
               }
             />
             <Route path="/cca/:token" element={<CcaPage publicMode />} />
+            <Route path="/customer-payment/:token" element={<CustomerPaymentPage />} />
             </Routes>
           </LockGuardProvider>
         </BookingLockProvider>

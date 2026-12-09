@@ -4,7 +4,9 @@ export type CcaStatus = 'DRAFT' | 'SENT' | 'DONE';
 
 export interface ICCA extends Document {
   booking_id: string;
+  created_by?: number;
   status: CcaStatus;
+  payment_option?: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS';
   token_hash?: string;
   token_expires_at?: Date | null;
   card_type?: string;
@@ -27,7 +29,9 @@ export interface ICCA extends Document {
 const CcaSchema = new Schema<ICCA>(
   {
     booking_id: { type: String, required: true, index: true },
+    created_by: { type: Number, default: null },
     status: { type: String, enum: ['DRAFT', 'SENT', 'DONE'], default: 'DRAFT', index: true },
+    payment_option: { type: String, enum: ['SELF_PAYMENT', 'GIVE_CARD_DETAILS'], default: 'SELF_PAYMENT' },
     token_hash: { type: String, index: true, sparse: true },
     token_expires_at: { type: Date, default: null },
     card_type: { type: String, default: '' },

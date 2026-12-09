@@ -96,7 +96,7 @@ return (
             </span>
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-gray-800">Credit Card Authorization</h2>
-              <p className="mt-1 text-xs text-gray-500">Sensitive card data is masked for employee viewing.</p>
+              <p className="mt-1 text-xs text-gray-500">Customer billing details and payment preference.</p>
             </div>
           </div>
 
@@ -109,26 +109,7 @@ return (
         </div>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Cardholder" value={cca.cardholder_name || '-'} />
-          <Field label="Card Type" value={cca.card_type || '-'} />
-          <Field
-            label="Card"
-            value={
-              cca.card_last4 ? (
-                <span className="font-mono">•••• •••• •••• {cca.card_last4}</span>
-              ) : (
-                '-'
-              )
-            }
-          />
-          <Field
-            label="Expiration"
-            value={
-              cca.expiration_month && cca.expiration_year
-                ? `${cca.expiration_month}/${cca.expiration_year}`
-                : '-'
-            }
-          />
+          <Field label="Payment Preference" value={cca.payment_option === 'GIVE_CARD_DETAILS' ? 'Give Card Details' : 'Self Payment'} />
           <Field label="Contact" value={cca.contact_no || '-'} />
           <Field
             label="Customer Email"

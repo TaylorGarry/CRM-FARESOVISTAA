@@ -265,11 +265,6 @@ const getMissingRequiredBookingFields = (body: any): string[] => {
   if (!hasNumber(body.mco)) missing.push('MCO');
   if (!hasNumber(body.airline_fee)) missing.push('Airline Fee');
   if (!hasText(body.currency)) missing.push('Currency');
-  if (!hasText(body.card_number)) missing.push('Card Number');
-  if (!hasText(body.card_holder_name)) missing.push('Card Holder Name');
-  if (!hasText(body.card_type)) missing.push('Select Card');
-  if (!hasText(body.card_expiry_year)) missing.push('Card Expiry Year');
-  if (!hasText(body.card_expiry_month)) missing.push('Card Expiry Month');
   if (!hasText(body.booking_status)) missing.push('Booking Status');
 
   return missing;

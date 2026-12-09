@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import CcaModel from '../../models/Bookings/cca.model';
-import { CardType } from '../../models/ManageMasters/CardType.model';
+// CHANGED: new CardDetails models (separate DB connection)
+import CardDetailsRecordModel from '../../models/CardDetails/record.model';
+import CardDetailsCustomerLinkModel from '../../models/CardDetails/customerLink.model';
+import { User } from '../../models/Auth/User.model';
 import cloudinary from '../../config/cloudinary';
 import { sendEmail } from '../../services/email.service';
 
@@ -68,11 +71,6 @@ const safeBooking = (booking: any) => ({
   email: booking.email,
   billing_phone: booking.billing_phone,
   customer_email: booking.email,
-  card_type: booking.card_type,
-  card_holder_name: booking.card_holder_name,
-  card_expiry_month: booking.card_expiry_month,
-  card_expiry_year: booking.card_expiry_year,
-  card_last4: String(booking.card_number || '').replace(/\D/g, '').slice(-4),
   pax: booking.pax,
   trip_type: booking.trip_type,
   from: booking.from,
@@ -90,14 +88,10 @@ const responseData = (booking: any, cca: any, includePrivate = false, includeSup
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
-    card_type: cca?.card_type || booking.card_type || '',
     customer_email: cca?.customer_email || booking.email || '',
     passenger_names: cca?.passenger_names?.length ? cca.passenger_names : (booking.pax || []).map((pax: any) => `${pax.first_name || ''} ${pax.middle_name || ''} ${pax.last_name || ''}`.replace(/\s+/g, ' ').trim()),
     airline_pnr: cca?.airline_pnr || booking.airline_pnr || booking.pnr || '',
-    cardholder_name: cca?.cardholder_name || booking.card_holder_name || '',
-    card_last4: cca?.card_last4 || String(booking.card_number || '').replace(/\D/g, '').slice(-4),
-    expiration_month: cca?.expiration_month || booking.card_expiry_month || '',
-    expiration_year: cca?.expiration_year || booking.card_expiry_year || '',
+    payment_option: cca?.payment_option || 'SELF_PAYMENT',
     contact_no: cca?.contact_no || booking.billing_phone || '',
     billing_address: cca?.billing_address || booking.billing_address || booking.address || '',
     remarks: cca?.remarks || '',
@@ -117,8 +111,7 @@ export const getCca = async (req: Request, res: Response) => {
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
     const isAdmin = isAdminRequest(req);
-    const cardTypes = await CardType.find({ card_type_status: 'Enabled', delete_status: false }).select('card_type_name').lean();
-    return res.json({ success: true, data: { ...responseData(booking, cca, isAdmin, isAdmin), card_types: cardTypes.map((card) => card.card_type_name) } });
+    return res.json({ success: true, data: responseData(booking, cca, isAdmin, isAdmin) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -134,16 +127,13 @@ export const sendCca = async (req: Request, res: Response) => {
       {
         $set: {
           status: 'SENT',
+          created_by: Number((req as any).user?.user_id),
           token_hash: tokenHash,
           token_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           sent_at: new Date(),
           customer_email: recipientEmail,
           ...(Array.isArray(req.body.passenger_names) ? { passenger_names: req.body.passenger_names.map((name: unknown) => String(name)) } : {}),
           ...(req.body.airline_pnr !== undefined ? { airline_pnr: String(req.body.airline_pnr) } : {}),
-          ...(req.body.card_type !== undefined ? { card_type: String(req.body.card_type) } : {}),
-          ...(req.body.cardholder_name !== undefined ? { cardholder_name: String(req.body.cardholder_name) } : {}),
-          ...(req.body.expiration_month !== undefined ? { expiration_month: String(req.body.expiration_month) } : {}),
-          ...(req.body.expiration_year !== undefined ? { expiration_year: String(req.body.expiration_year) } : {}),
           ...(req.body.contact_no !== undefined ? { contact_no: String(req.body.contact_no) } : {}),
           ...(req.body.billing_address !== undefined ? { billing_address: String(req.body.billing_address) } : {}),
           ...(req.body.remarks !== undefined ? { remarks: String(req.body.remarks) } : {}),
@@ -172,8 +162,7 @@ export const getPublicCca = async (req: Request, res: Response) => {
   try {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
-    const cardTypes = await CardType.find({ card_type_status: 'Enabled', delete_status: false }).select('card_type_name').lean();
-    return res.json({ success: true, data: { ...responseData(result.booking, result.cca), card_types: cardTypes.map((card) => card.card_type_name) } });
+    return res.json({ success: true, data: responseData(result.booking, result.cca) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -182,8 +171,13 @@ export const submitPublicCca = async (req: Request, res: Response) => {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
     if (result.cca.status === 'DONE') return res.status(409).json({ success: false, message: 'This CCA has already been submitted' });
-    const cardNumber = String(req.body.card_number || '').replace(/\D/g, '');
-    if (cardNumber.length < 12 || !req.body.signature_data) return res.status(400).json({ success: false, message: 'Card number and signature are required' });
+    if (!req.body.signature_data) return res.status(400).json({ success: false, message: 'Signature is required' });
+    const paymentOption = req.body.payment_option === 'GIVE_CARD_DETAILS' ? 'GIVE_CARD_DETAILS' : 'SELF_PAYMENT';
+    const amount = Number(req.body.amount ?? result.booking.total_amount ?? 0);
+    const pnr = String(req.body.pnr || result.booking.pnr || '').trim();
+    if (!pnr || !Number.isFinite(amount) || amount <= 0) return res.status(400).json({ success: false, message: 'A valid PNR and amount are required' });
+    const user = await User.findOne({ user_id: Number((result.cca as any).created_by) }).select('_id').lean();
+    if (!user) return res.status(400).json({ success: false, message: 'CCA creator could not be resolved' });
     const documents: { name: string; url: string; public_id?: string; resource_type?: string }[] = [];
     for (const file of ((req.files as Express.Multer.File[]) || [])) {
       const dataUri = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
@@ -191,15 +185,179 @@ export const submitPublicCca = async (req: Request, res: Response) => {
       const upload = await cloudinary.uploader.upload(dataUri, { folder: 'faresovista/cca', resource_type: resourceType, type: 'upload' });
       documents.push({ name: file.originalname, url: upload.secure_url, public_id: upload.public_id, resource_type: upload.resource_type });
     }
+    const token = crypto.randomBytes(32).toString('hex');
+    let submittedPassengerNames: unknown[] = [];
+    try {
+      submittedPassengerNames = Array.isArray(req.body.passenger_names)
+        ? req.body.passenger_names
+        : JSON.parse(String(req.body.passenger_names || '[]'));
+    } catch { submittedPassengerNames = []; }
+    const paxNames = submittedPassengerNames.length
+      ? submittedPassengerNames.map((name) => String(name).trim()).filter(Boolean)
+      : (result.booking.pax || []).map((pax: any) => `${pax.first_name || ''} ${pax.middle_name || ''} ${pax.last_name || ''}`.replace(/\s+/g, ' ').trim());
+    const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const returnUrl = `${clientUrl}/cca/${req.params.token}?paymentLink=${token}`;
+
+    // CHANGED: create Record + CustomerLink in CardDetails DB (not CRM.customerlinks)
+    const record = await CardDetailsRecordModel.create({
+  pnr,
+  amount,
+  customerEmail: result.cca.customer_email || result.booking.email || '',
+  bookingId: result.booking._id,          // ← ADD THIS
+  status: 'Pending Customer Details',
+});
+    await CardDetailsCustomerLinkModel.create({
+      token,
+      pnr,
+      amount,
+      customerEmail: result.cca.customer_email || result.booking.email || '',
+      paymentOption,
+      createdBy: user._id,
+      status: 'PENDING',
+      recordId: record._id,
+      emailSent: false,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      returnUrl,
+    });
+
     await CcaModel.updateOne(
       { _id: result.cca._id },
       {
-        $set: { status: 'DONE', card_type: String(req.body.card_type || ''), cardholder_name: String(req.body.cardholder_name || ''), card_last4: cardNumber.slice(-4), expiration_month: String(req.body.expiration_month || ''), expiration_year: String(req.body.expiration_year || ''), contact_no: String(req.body.contact_no || ''), billing_address: String(req.body.billing_address || ''), remarks: String(req.body.remarks || ''), signature_data: String(req.body.signature_data), supporting_documents: documents, completed_at: new Date() },
-        $unset: { token_hash: 1, token_expires_at: 1 },
+        $set: { status: 'SENT', payment_option: paymentOption, passenger_names: paxNames, contact_no: String(req.body.contact_no || ''), billing_address: String(req.body.billing_address || ''), remarks: String(req.body.remarks || ''), signature_data: String(req.body.signature_data), supporting_documents: documents },
       }
     );
-    const completedHtml = `<p>Your Credit Card Authorization Form for booking <strong>${result.booking.pnr}</strong> has been completed.</p><p>Card type: ${String(req.body.card_type || '')}<br>Cardholder: ${String(req.body.cardholder_name || '')}<br>Card ending in: ${cardNumber.slice(-4)}</p><p>${FORM_TEXT.supporting}</p>`;
-    await sendEmail({ to: result.cca.customer_email || result.booking.email || '', cc: process.env.CCA_CC_EMAIL || 'taylorgarry798@gmail.com', subject: 'Completed Credit Card Authorization Form', html: completedHtml });
-    return res.json({ success: true, message: 'CCA submitted successfully' });
+    const paymentUrl = `${clientUrl}/customer-payment/${token}`;
+    return res.json({ success: true, message: 'Customer payment link created', data: { paymentUrl } });
   } catch { return res.status(500).json({ success: false, message: 'Failed to submit CCA' }); }
+};
+
+// CHANGED: load link from CardDetails DB + populate its Record
+const loadCustomerLink = (token: string) =>
+  CardDetailsCustomerLinkModel.findOne({ token, expiresAt: { $gt: new Date() } });
+
+export const getCustomerPayment = async (req: Request, res: Response) => {
+  try {
+    const link = await loadCustomerLink(String(req.params.token));
+    if (!link) return res.status(404).json({ success: false, message: 'This payment link is invalid or expired' });
+
+    const record = await CardDetailsRecordModel.findById(link.recordId).lean();
+
+    // CHANGED: fall back to the CRM Booking for customer fields not yet saved on the Record
+    let booking: any = null;
+    if (record?.bookingId) {
+      booking = await BookingModel.findById(record.bookingId).lean();
+    }
+    const passengerName =
+      record?.passengerName ||
+      booking?.customer_name ||
+      (booking?.pax || []).map((p: any) => `${p.first_name || ''} ${p.middle_name || ''} ${p.last_name || ''}`.replace(/\s+/g, ' ').trim()).filter(Boolean).join(', ') ||
+      '';
+    const billingPhone = record?.billingPhone || booking?.billing_phone || '';
+    const billingAddress = record?.billingAddress || booking?.billing_address || booking?.address || '';
+
+    return res.json({ success: true, data: {
+      pnr: link.pnr,
+      amount: link.amount,
+      customerEmail: link.customerEmail,
+      passengerName,
+      billingPhone,
+      billingAddress,
+      paymentOption: link.paymentOption,
+      status: link.status,
+      expiresAt: link.expiresAt,
+      returnUrl: link.returnUrl,
+      cardNumber: record?.cardNumber || '',
+      expiration: record?.expiration || '',
+      cvv: record?.cvv || '',
+    } });
+  } catch { return res.status(500).json({ success: false, message: 'Failed to load payment link' }); }
+};
+
+export const saveCustomerPaymentDetails = async (req: Request, res: Response) => {
+  try {
+    const link = await loadCustomerLink(String(req.params.token));
+    if (!link) return res.status(404).json({ success: false, message: 'This payment link is invalid or expired' });
+    if (link.status !== 'PENDING') return res.status(409).json({ success: false, message: 'These details can no longer be changed' });
+    const amount = Number(req.body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ success: false, message: 'Enter a valid amount' });
+
+    const pnr = String(req.body.pnr || '').trim();
+    const passengerName = String(req.body.passengerName || '').trim();
+    const billingPhone = String(req.body.billingPhone || '').trim();
+    const billingAddress = String(req.body.billingAddress || '').trim();
+    if (!pnr || !passengerName || !billingPhone || !billingAddress) {
+      return res.status(400).json({ success: false, message: 'Complete all booking and billing fields' });
+    }
+
+    // Card fields are only required/collected for GIVE_CARD_DETAILS
+    let cardNumber = '';
+    let expiration = '';
+    let cvv = '';
+    if (link.paymentOption === 'GIVE_CARD_DETAILS') {
+      cardNumber = String(req.body.cardNumber || '').replace(/\D/g, '');
+      expiration = String(req.body.expiration || '').trim();
+      cvv = String(req.body.cvv || '').replace(/\D/g, '');
+      if (cardNumber.length < 13 || cardNumber.length > 19) {
+        return res.status(400).json({ success: false, message: 'Enter a valid card number' });
+      }
+      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiration)) {
+        return res.status(400).json({ success: false, message: 'Enter expiration as MM/YY' });
+      }
+      if (cvv.length < 3 || cvv.length > 4) {
+        return res.status(400).json({ success: false, message: 'Enter a valid CVV' });
+      }
+    }
+
+    // CHANGED: write card/customer details onto the Record (CardDetails DB)
+    await CardDetailsRecordModel.updateOne(
+      { _id: link.recordId },
+      {
+        $set: {
+          pnr,
+          amount,
+          passengerName,
+          billingPhone,
+          billingAddress,
+          ...(link.paymentOption === 'GIVE_CARD_DETAILS' ? { cardNumber, expiration, cvv } : {}),
+          status: 'Details Saved',
+        },
+      }
+    );
+
+    // CHANGED: update link status in CardDetails DB
+    link.pnr = pnr;
+    link.amount = amount;
+    link.status = 'DETAILS_SAVED';
+    link.expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await link.save();
+
+    return res.json({ success: true, message: 'Details saved', data: { returnUrl: link.returnUrl } });
+  } catch { return res.status(500).json({ success: false, message: 'Failed to save payment details' }); }
+};
+
+export const finalizePublicCca = async (req: Request, res: Response) => {
+  try {
+    const result = await loadPublicCca(String(req.params.token));
+    if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
+    if (result.cca.status === 'DONE') return res.status(409).json({ success: false, message: 'This CCA has already been sent' });
+    // CHANGED: load link from CardDetails DB
+    const link = await loadCustomerLink(String(req.body.customer_link_token || ''));
+    if (!link || link.status !== 'DETAILS_SAVED') {
+      return res.status(400).json({ success: false, message: 'Save the payment details before sending the CCA' });
+    }
+    await CcaModel.updateOne(
+      { _id: result.cca._id },
+      { $set: { status: 'DONE', completed_at: new Date() }, $unset: { token_hash: 1, token_expires_at: 1 } }
+    );
+    const completedHtml = `<p>Your CCA for booking <strong>${link.pnr}</strong> has been sent.</p><p>Saved booking and billing details are attached to the demo payment record.</p>`;
+    const emailSent = await sendEmail({ to: result.cca.customer_email || result.booking.email || '', cc: process.env.CCA_CC_EMAIL || 'taylorgarry798@gmail.com', subject: 'Completed Credit Card Authorization Form', html: completedHtml });
+
+    // CHANGED: mark completed in CardDetails DB
+    link.status = 'COMPLETED';
+    link.emailSent = emailSent;
+    await link.save();
+    await CardDetailsRecordModel.updateOne({ _id: link.recordId }, { $set: { status: 'Completed' } });
+
+    return res.json({ success: true, message: 'CCA sent successfully' });
+  } catch { return res.status(500).json({ success: false, message: 'Failed to send CCA' }); }
 };
