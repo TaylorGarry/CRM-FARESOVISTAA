@@ -21,7 +21,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://orca-app-woafk.ondigitalocean.app"],
+    origin: ["http://localhost:5173", "https://orca-app-woafk.ondigitalocean.app", "https://crm.airlinetickethelp.com"],
     credentials: true,
   })
 );
