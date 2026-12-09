@@ -622,7 +622,7 @@ export const deleteUser = async (req: AuthRequest, res: Response): Promise<void>
 export const restoreUser = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const user = await User.findOneAndUpdate(
-      { user_id: parseInt(req.params.id, 10), delete_status: 'True' },
+      { user_id: parseInt(String(req.params.id), 10), delete_status: 'True' },
       { delete_status: 'False', update_by: req.user?.user_login || 'system' },
       { new: true }
     ).select('-user_password -webmail_password -__v');
