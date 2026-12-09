@@ -38,22 +38,6 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
           </svg>
         </button>
 
-        <Link to="/dashboard" className="flex items-center gap-2.5 min-w-0">
-          <img
-            src="/faresovista-logo.png"
-            alt="Faresovista"
-            className="size-8 rounded-lg object-cover ring-1 ring-gray-200"
-          />
-          <span className="hidden sm:flex items-center gap-2 min-w-0">
-            <span className="text-[13px] font-semibold tracking-[.14em] text-gray-800 truncate">
-              FARESOVISTA
-            </span>
-            <small className="text-[10px] font-medium tracking-[.1em] text-gray-500 bg-gray-50 border border-gray-200 rounded-full px-2 py-0.5">
-              AIRLINE CRM
-            </small>
-          </span>
-        </Link>
-
         <span className="mx-1 hidden h-5 w-px bg-gray-200 lg:block" />
       </div>
 

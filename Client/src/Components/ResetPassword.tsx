@@ -92,24 +92,6 @@ return (
   <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4 font-sans">
     <div className="w-full max-w-md">
 
-      {/* ---------- Brand lockup ---------- */}
-      <div className="flex items-center justify-center gap-3 mb-6">
-        <span className="grid size-10 place-items-center rounded-lg bg-[rgb(97,118,101)] text-white">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-              d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-          </svg>
-        </span>
-        <span className="leading-none">
-          <strong className="block text-sm font-semibold tracking-[0.18em] text-black">
-            FARESOVISTA
-          </strong>
-          <small className="mt-1 block text-[9px] font-medium tracking-[0.24em] text-black/60">
-            AIRLINE OPERATIONS CRM
-          </small>
-        </span>
-      </div>
-
       {/* ---------- Card ---------- */}
       <div className="bg-white border border-gray-200 rounded-lg">
         <div className="h-0.5 w-full bg-[rgb(97,118,101)]" />

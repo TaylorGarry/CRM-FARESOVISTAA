@@ -10,7 +10,7 @@ import cloudinary from '../../config/cloudinary';
 import { sendEmail } from '../../services/email.service';
 
 const FORM_TEXT = {
-  billing: 'As per our agreement, we will be processing,, There will be a total charge of $ Tickets are NonRefundable / Non-Transferable, Name changes are not permitted, date and routing changes will be subject to Airline Penalty and Fare Difference if applicable . Fares are not guaranteed until ticketed, for any modification or changes please contact our Travel Consultant on our toll-free number 888-406-2871 Ext No  ( Consolidator Desk )',
+  billing: 'As per our agreement, we will be processing, There will be a total charge of $ Tickets are NonRefundable / Non-Transferable, Name changes are not permitted, date and routing changes will be subject to Airline Penalty and Fare Difference if applicable . Fares are not guaranteed until ticketed, for any modification or changes please contact our Travel Consultant on our toll-free number 888-406-2871 Ext No  ( Consolidator Desk )',
   supporting: 'As part of the verification process, you may be required to submit supporting documentation as proof of purchase. Such documentation may include, but is not limited to: (i) a copy of the credit card used for the transaction, clearly displaying only the last four (4) digits of the card number along with the cardholder’s name; and (ii) a valid government-issued photo identification document. All documents must be legible, current, and unaltered. Failure to provide the requested documentation may result in denial of verification and/or services',
 };
 
