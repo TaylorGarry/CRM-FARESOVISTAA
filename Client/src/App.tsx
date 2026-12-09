@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from "./contexts/AuthContext.tsx";
 import { BookingLockProvider } from "./Components/Bookings/BookingLockContext.tsx";
@@ -39,11 +39,44 @@ import CustomerPaymentPage from './Components/Bookings/CustomerPaymentPage.tsx';
 import { AssignBookingStatusPage } from './Components/MangeMasters/AssignBookingStatus.tsx';
 import BreakType from './Components/Break/BreakType.tsx';
 
+const AutofillGuard: React.FC = () => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    // Keep browser-saved credentials available on sign-in, but suppress them on
+    // the rest of the app's booking, customer, and admin forms.
+    if (pathname.replace(/\/+$/, '') === '/login') return;
+
+    const disableAutofill = () => {
+      document.querySelectorAll<HTMLFormElement>('form').forEach((form) => {
+        form.setAttribute('autocomplete', 'off');
+      });
+
+      document.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+        if (['button', 'checkbox', 'file', 'hidden', 'radio', 'reset', 'submit'].includes(input.type)) return;
+        input.setAttribute('autocomplete', input.type === 'password' ? 'new-password' : 'off');
+      });
+
+      document.querySelectorAll<HTMLTextAreaElement | HTMLSelectElement>('textarea, select').forEach((field) => {
+        field.setAttribute('autocomplete', 'off');
+      });
+    };
+
+    disableAutofill();
+    const observer = new MutationObserver(disableAutofill);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  return null;
+};
+
 const App: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   return (
     <Router>
+      <AutofillGuard />
       <AuthProvider>
         <BookingLockProvider>
           <LockGuardProvider>
