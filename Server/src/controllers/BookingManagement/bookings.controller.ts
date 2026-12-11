@@ -72,6 +72,16 @@ const getBookingVisibilityFilter = async (req: Request): Promise<Record<string, 
 
   const userId = String(user.user_id);
   const departments = await getUserDepartments(req);
+  if (departments.some(department => department.trim().toLowerCase() === 'agent')) {
+    const escapedLogin = user.user_login.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return {
+      $or: [
+        { add_by: userId },
+        { add_by: user.user_login },
+        ...(escapedLogin ? [{ add_by: { $regex: `^${escapedLogin}$`, $options: 'i' } }] : []),
+      ],
+    };
+  }
   const latestAssignments = await AssignmentHistoryModel.aggregate([
     { $sort: { assign_date: -1, _id: -1 } },
     {
@@ -453,16 +463,23 @@ export const downloadBookings = async (req: Request, res: Response): Promise<Res
       return res.status(400).json({ success: false, message: 'The date range is invalid' });
     }
 
-    const bookings = await BookingModel.find({
+    const downloadFilter: Record<string, any> = {
       delete_status: false,
       $or: [
         { add_date: { $gte: start, $lte: end } },
         { add_date: null, createdAt: { $gte: start, $lte: end } },
       ],
-    }).sort({ add_date: 1, createdAt: 1 }).lean();
+    };
+    const downloadVisibility = await getBookingVisibilityFilter(req);
+    if (downloadVisibility) {
+      const dateFilter = { $or: downloadFilter.$or };
+      delete downloadFilter.$or;
+      downloadFilter.$and = [dateFilter, downloadVisibility];
+    }
+    const bookings = await BookingModel.find(downloadFilter).sort({ add_date: 1, createdAt: 1 }).lean();
 
     const canViewContacts = await hasBookingFeaturePermission(req, 'viewBookingContacts');
-    const excluded = new Set(['itinerary_html', 'booking_creation_itinerary_html', 'assignment_history', 'remarks_history', 'cvv', '__v']);
+    const excluded = new Set(['itinerary_html', 'booking_creation_itinerary_html', 'assignment_history', 'remarks_history', 'cvv', 'cca_customer_ip_address', '__v']);
     const columns = Array.from(new Set([
       ...Object.keys(BookingModel.schema.paths),
       ...bookings.flatMap(booking => Object.keys(booking)),

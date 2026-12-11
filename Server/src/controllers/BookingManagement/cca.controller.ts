@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import CcaModel from '../../models/Bookings/cca.model';
+import { Role } from '../../models/Auth/Role.model';
 // CHANGED: back to original CRM CustomerLink model
 import CustomerLinkModel from '../../models/Bookings/customerLink.model';
 import { RolePermission } from '../../models/Auth/RolePermission.model';
@@ -61,6 +62,24 @@ const finalText = 'Thanks for spending your valuable time and using Consolidator
 const isAdminRequest = (req: Request) => {
   const user = (req as any).user;
   return Boolean(user?.isAdmin || user?.user_role?.trim().toLowerCase() === 'admin');
+};
+
+const canAgentAccessBooking = async (req: Request, booking: any) => {
+  if (isAdminRequest(req)) return true;
+  const user = (req as any).user || {};
+  const roleValue = String(user.user_role || '').trim();
+  const numericRoleId = Number(roleValue);
+  const role = await Role.findOne({
+    $or: [
+      ...(Number.isInteger(numericRoleId) ? [{ role_id: numericRoleId }] : []),
+      { role_name: roleValue },
+    ],
+  }).select('role_name department_role').lean();
+  const isAgent = [role?.role_name, role?.department_role]
+    .some(value => String(value || '').trim().toLowerCase() === 'agent');
+  if (!isAgent) return true;
+  const creator = String(booking?.add_by || '').trim().toLowerCase();
+  return creator === String(user.user_login || '').trim().toLowerCase() || creator === String(user.user_id || '').trim();
 };
 
 const canDownloadCcaReport = async (req: Request) => {
@@ -226,6 +245,7 @@ export const getCca = async (req: Request, res: Response) => {
   try {
     const booking = await BookingModel.findById(req.params.id).lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
     const canDownload = await canDownloadCcaReport(req);
     const canViewContacts = await RolePermission.findOne({
@@ -238,8 +258,9 @@ export const getCca = async (req: Request, res: Response) => {
 export const getCcaChanges = async (req: Request, res: Response) => {
   try {
     if (!await canDownloadCcaReport(req)) return res.status(403).json({ success: false, message: 'CCA report download permission is required' });
-    const booking = await BookingModel.findById(req.params.id).select('_id').lean();
+    const booking = await BookingModel.findById(req.params.id).select('_id add_by').lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).select('change_log').lean();
     const permission = await RolePermission.findOne({
       roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
@@ -262,6 +283,7 @@ export const getCcaReport = async (req: Request, res: Response) => {
     }
     const booking = await BookingModel.findById(req.params.id).lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
     const rolePermission = await RolePermission.findOne({
       roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
@@ -279,6 +301,7 @@ export const sendCca = async (req: Request, res: Response) => {
     }
     const booking = await BookingModel.findById(req.params.id).lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const bookingId = String(booking._id);
     const previousCca = await CcaModel.findOne({ booking_id: bookingId }).lean();
     // The UI may intentionally mask contact data for roles without contact-view
@@ -452,6 +475,11 @@ export const submitPublicCca = async (req: Request, res: Response) => {
         ...(changes.length ? { $push: { change_log: { $each: changes } } } : {}),
         $unset: { token_hash: 1, token_expires_at: 1 },
       }
+    );
+
+    await BookingModel.updateOne(
+      { _id: result.booking._id },
+      { $set: { cca_customer_ip_address: changedFields.customer_ip_address } }
     );
 
     const completedHtml = `<p>Your CCA for booking <strong>${pnr}</strong> has been sent.</p>`;
