@@ -28,8 +28,11 @@ const Section: React.FC<SectionProps> = ({ icon, title, children }) => (
   </section>
 );
 
+const firstItineraryImage = (html: string) => String(html || '').match(/<img\b[^>]*>/i)?.[0] || '';
+
 const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
+  const isCustomerView = publicMode || Boolean(token);
   const navigate = useNavigate();
   const { user } = useAuth();
   const [canDownload, setCanDownload] = useState(false);
@@ -57,7 +60,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   useEffect(() => {
     let active = true;
     const checkDownloadPermission = async () => {
-      if (publicMode || !user) {
+      if (isCustomerView || !user) {
         setCanDownload(false);
         return;
       }
@@ -78,12 +81,12 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
     };
     void checkDownloadPermission();
     return () => { active = false; };
-  }, [publicMode, user]);
+  }, [isCustomerView, user]);
 
   useEffect(() => {
     const load = async () => {
       try {
-        const response = publicMode ? await bookingApi.getPublicCca(token || '') : await bookingApi.getCca(id || '');
+        const response = isCustomerView ? await bookingApi.getPublicCca(token || '') : await bookingApi.getCca(id || '');
         setData(response.data.data);
         const cca = response.data.data.cca;
         const booking = response.data.data.booking;
@@ -93,7 +96,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
         setCustomerEmail(cca.customer_email || booking.email || '');
         setPassengerNames(cca.passenger_names?.length ? cca.passenger_names : (booking.pax || []).map((pax) => `${pax.first_name} ${pax.middle_name || ''} ${pax.last_name}`.replace(/\s+/g, ' ').trim()));
         setAirlinePnr(cca.airline_pnr || booking.airline_pnr || booking.pnr || '');
-        setForm({ contact_no: cca.contact_no || booking.billing_phone || '', billing_address: cca.billing_address || booking.billing_address || '', remarks: cca.remarks || '' });
+        setForm({ contact_no: cca.contact_no || booking.billing_phone || '', billing_address: isCustomerView ? '' : cca.billing_address || booking.billing_address || '', remarks: cca.remarks || '' });
         const paymentLinkToken = new URLSearchParams(window.location.search).get('paymentLink') || '';
         if (paymentLinkToken) {
           const paymentResponse = await bookingApi.getCustomerPayment(paymentLinkToken);
@@ -109,7 +112,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       finally { setLoading(false); }
     };
     load();
-  }, [id, token, publicMode]);
+  }, [id, token, isCustomerView]);
 
   const setField = (key: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [key]: value }));
   const startDrawing = (event: React.PointerEvent<HTMLCanvasElement>) => { drawing.current = true; event.currentTarget.setPointerCapture(event.pointerId); draw(event); };
@@ -221,10 +224,9 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       !passengerNames.some((name) => name.trim()) && 'Passenger name',
       !signed && 'Signature',
       !form.contact_no && 'Contact number',
-      !form.billing_address && 'Billing address',
     ].filter(Boolean) as string[];
     if (missingFields.length > 0) { setSubmitError(`Please complete: ${missingFields.join(', ')}.`); toast.error('Please complete the required CCA fields'); return; }
-    const body = new FormData(); Object.entries(form).forEach(([key, value]) => body.append(key, value)); body.append('payment_option', paymentOption); body.append('pnr', pnr); body.append('amount', amount); body.append('passenger_names', JSON.stringify(passengerNames)); body.append('signature_data', canvasRef.current.toDataURL('image/png')); documents.forEach((file) => body.append('documents', file));
+    const body = new FormData(); Object.entries(form).filter(([key]) => !isCustomerView || key !== 'billing_address').forEach(([key, value]) => body.append(key, value)); body.append('payment_option', paymentOption); body.append('pnr', pnr); body.append('amount', amount); body.append('passenger_names', JSON.stringify(passengerNames)); body.append('signature_data', canvasRef.current.toDataURL('image/png')); documents.forEach((file) => body.append('documents', file));
     try {
       setSubmitting(true);
       const response = await bookingApi.submitPublicCca(token, body);
@@ -316,7 +318,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
             </span>
             <div className="min-w-0">
               <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-widest text-black/60">
-                {publicMode ? 'Customer Secure Form' : 'Booking CCA'}
+                {isCustomerView ? 'Customer Secure Form' : 'Booking CCA'}
               </p>
               <h1 className="text-lg sm:text-2xl font-semibold text-black leading-tight">
                 Credit Card Authorization Form
@@ -341,7 +343,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
             </div>
           </div>
 
-          {!publicMode && (
+          {!isCustomerView && (
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -420,7 +422,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
             <input
               type="email"
               value={customerEmail}
-              readOnly={readOnly || publicMode}
+              readOnly={readOnly || isCustomerView}
               onChange={(event) => setCustomerEmail(event.target.value)}
               className={fieldClass}
             />
@@ -441,7 +443,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
           <div className="rounded-lg bg-gray-50 border border-gray-100 p-3">
             <p className="text-[10px] uppercase tracking-wider font-medium text-black mb-0.5">PNR</p>
-            {publicMode && !readOnly
+            {isCustomerView && !readOnly
               ? <input aria-label="PNR" value={pnr} onChange={(event) => setPnr(event.target.value)} className={`${fieldClass} font-mono`} />
               : <p className="text-[13px] font-mono font-semibold text-black">{pnr || '-'}</p>}
           </div>
@@ -453,15 +455,15 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
           </div>
           <div className="rounded-lg bg-gray-50 border border-gray-100 p-3">
             <p className="text-[10px] uppercase tracking-wider font-medium text-black mb-0.5">Fare</p>
-            {publicMode && !readOnly
+            {isCustomerView && !readOnly
               ? <div className="flex items-center gap-2"><span className="text-sm text-black">{booking.currency}</span><input aria-label="Amount" type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} className={fieldClass} /></div>
               : <p className="text-[13px] font-semibold text-black">{booking.currency} {Number(amount || 0).toFixed(2)}</p>}
           </div>
         </div>
 
-        {booking.itinerary_html ? (
+        {(isCustomerView ? firstItineraryImage(booking.itinerary_html || '') : booking.itinerary_html) ? (
           <div className="prose prose-sm max-w-none mt-4 border-t border-gray-100 pt-4 text-black break-words overflow-x-auto"
-               dangerouslySetInnerHTML={{ __html: booking.itinerary_html }} />
+               dangerouslySetInnerHTML={{ __html: isCustomerView ? firstItineraryImage(booking.itinerary_html || '') : booking.itinerary_html || '' }} />
         ) : (
           <p className="mt-4 text-sm text-black/60">No itinerary available.</p>
         )}
@@ -480,16 +482,6 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
         }
       >
         <div className="space-y-4">
-          <div>
-            <label className={labelCls}>Address</label>
-            <textarea
-              value={form.billing_address}
-              readOnly={readOnly}
-              onChange={(event) => setField('billing_address', event.target.value)}
-              rows={3}
-              className={textareaClass}
-            />
-          </div>
           <div className="rounded-lg bg-gray-50 border border-gray-100 p-3">
             <p className="text-[13px] leading-6 text-black">{content.billing}</p>
           </div>
@@ -518,7 +510,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       >
         <p className="text-sm leading-6 text-black">{content.supporting}</p>
 
-        {publicMode && !readOnly && (
+        {isCustomerView && !readOnly && (
           <div className="mt-4 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 p-4">
             <label className="flex flex-col items-center justify-center gap-2 cursor-pointer text-center">
               <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white text-[rgb(97,118,101)] border border-gray-200">
@@ -621,7 +613,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       </Section>
 
       {/* ---------- Signature ---------- */}
-      {(publicMode || cca.signature_data) && (
+      {(isCustomerView || cca.signature_data) && (
         <Section
           title="Signature"
           icon={
@@ -631,6 +623,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
             </svg>
           }
         >
+        <>
           {readOnly ? (
             cca.signature_data ? (
               <div className="inline-block rounded-lg border border-gray-200 bg-gray-50 p-2">
@@ -681,11 +674,17 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
               </button>
             </div>
           )}
+          {!isCustomerView && cca.customer_ip_address && (
+            <p className="mt-4 text-sm text-black">
+              Customer IP Address: <span className="font-medium">{cca.customer_ip_address}</span>
+            </p>
+          )}
+        </>
         </Section>
       )}
 
       {/* ---------- Payment Links ---------- */}
-      {publicMode && (
+      {isCustomerView && (
       <Section
         title="Payment Method"
         icon={
@@ -771,7 +770,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
         )}
 
         {/* Action button */}
-        {publicMode && !readOnly && !paymentDetailsSaved && (
+        {isCustomerView && !readOnly && !paymentDetailsSaved && (
           <button
             type="button"
             onClick={submit}
@@ -828,7 +827,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
 
       {/* ---------- Actions ---------- */}
       <div className="cca-no-print flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pb-4">
-        {!publicMode && cca.status !== 'DONE' && (
+        {!isCustomerView && cca.status !== 'DONE' && (
           <button
             type="button"
             onClick={send}
@@ -859,7 +858,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
           </button>
         )}
 
-        {publicMode && paymentDetailsSaved && !submitted && (
+        {isCustomerView && paymentDetailsSaved && !submitted && (
           <button
             type="button"
             onClick={sendFinal}

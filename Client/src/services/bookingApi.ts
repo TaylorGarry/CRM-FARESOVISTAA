@@ -173,7 +173,7 @@ export interface CcaContent {
 
 export interface CcaData {
   booking: Pick<BookingRecord, '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'pax' | 'trip_type' | 'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' | 'billing_address'> & { customer_email?: string };
-  cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; payment_option?: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; supporting_documents?: { name: string; url: string }[]; };
+  cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; payment_option?: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; customer_ip_address?: string; supporting_documents?: { name: string; url: string }[]; };
   content: CcaContent;
 }
 
@@ -370,7 +370,7 @@ uploadItineraryImage: (files: File[]) => {
   files.forEach((file) => formData.append('images', file));
   return api.post<{
     success: boolean;
-    images: { url: string; public_id: string; width: number; height: number }[];
+    images: { url: string; public_id: string; width: number; height: number; uploader_id: string; uploader_login: string; uploaded_at: string }[];
   }>('/uploads/itinerary-image', formData);
 },
 deleteItineraryImage: (publicId: string) =>

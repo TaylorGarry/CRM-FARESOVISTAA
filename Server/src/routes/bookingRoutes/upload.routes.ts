@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { deleteItineraryImage, uploadItineraryImage } from '../../controllers/BookingManagement/uploads.controller';
+import { authMiddleware } from '../../middleware/auth.middleware';
 
 const router = Router();
 
@@ -12,6 +13,7 @@ const upload = multer({
 
 router.post(
   '/itinerary-image',
+  authMiddleware,
   upload.array('images', 4),
   uploadItineraryImage
 );

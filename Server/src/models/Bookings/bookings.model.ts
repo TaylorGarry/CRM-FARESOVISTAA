@@ -38,6 +38,7 @@ export interface IBooking extends Document {
   return_date?: string;
   reason_of_sale?: string;
   itinerary_html?: string;
+  booking_creation_itinerary_html?: string;
 
   // Fare
   total_amount?: number;
@@ -152,6 +153,7 @@ const BookingSchema = new Schema<IBooking>(
     return_date: { type: String, default: '' },
     reason_of_sale: { type: String, trim: true, default: '' },
     itinerary_html: { type: String, default: '' },
+    booking_creation_itinerary_html: { type: String, default: '' },
 
     total_amount: { type: Number, default: 0 },
     ticket_cost: { type: Number, default: 0 },

@@ -28,6 +28,7 @@ export interface ICCA extends Document {
   billing_address?: string;
   remarks?: string;
   signature_data?: string;
+  customer_ip_address?: string;
   supporting_documents: { name: string; url: string; public_id?: string; resource_type?: string }[];
   change_log: ICCAChange[];
   sent_at?: Date | null;
@@ -54,6 +55,7 @@ const CcaSchema = new Schema<ICCA>(
     billing_address: { type: String, default: '' },
     remarks: { type: String, default: '' },
     signature_data: { type: String, default: '' },
+    customer_ip_address: { type: String, default: '' },
     supporting_documents: {
       type: [{ name: String, url: String, public_id: String, resource_type: String }],
       default: [],

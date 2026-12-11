@@ -85,6 +85,7 @@ const CCA_CHANGE_LABELS: Record<string, string> = {
   billing_address: 'Billing Address',
   remarks: 'Remarks',
   signature_data: 'Customer Signature',
+  customer_ip_address: 'Customer IP Address',
   supporting_documents: 'Supporting Documents',
 };
 
@@ -126,7 +127,18 @@ const maskEmail = (value: unknown) => {
   return `${local ? `${local[0]}${'*'.repeat(Math.max(1, local.length - 1))}` : '*'}@${email.slice(at + 1)}`;
 };
 
-const safeBooking = (booking: any, includeContactDetails = true) => ({
+const customerCreationImage = (html: string, creatorLogin: string) => {
+  const images = String(html || '').match(/<img\b[^>]*>/gi) || [];
+  if (!images.length) return '';
+  const creator = String(creatorLogin || '').trim().toLowerCase();
+  if (!creator) return images[0];
+  return images.find(image => {
+    const match = image.match(/data-uploader-login\s*=\s*(["'])(.*?)\1/i);
+    return match?.[2]?.trim().toLowerCase() === creator;
+  }) || images[0];
+};
+
+const safeBooking = (booking: any, includeContactDetails = true, customerView = false) => ({
   _id: booking._id,
   pnr: booking.pnr,
   airline_pnr: booking.airline_pnr,
@@ -141,14 +153,14 @@ const safeBooking = (booking: any, includeContactDetails = true) => ({
   destination: booking.destination,
   departure_date: booking.departure_date,
   return_date: booking.return_date,
-  itinerary_html: booking.itinerary_html,
+  itinerary_html: customerView ? customerCreationImage(booking.booking_creation_itinerary_html, booking.add_by) : booking.itinerary_html,
   total_amount: booking.total_amount,
   currency: booking.currency,
-  billing_address: booking.billing_address || booking.address,
+  billing_address: customerView ? '' : booking.billing_address || booking.address,
 });
 
-const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true) => ({
-  booking: safeBooking(booking, includeContactDetails),
+const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false) => ({
+  booking: safeBooking(booking, includeContactDetails, customerView),
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
@@ -157,9 +169,10 @@ const responseData = (booking: any, cca: any, includePrivate = false, includeSup
     airline_pnr: cca?.airline_pnr || booking.airline_pnr || booking.pnr || '',
     payment_option: cca?.payment_option || 'SELF_PAYMENT',
     contact_no: includeContactDetails ? cca?.contact_no || booking.billing_phone || '' : maskPhone(cca?.contact_no || booking.billing_phone || ''),
-    billing_address: cca?.billing_address || booking.billing_address || booking.address || '',
+    billing_address: customerView ? '' : cca?.billing_address || booking.billing_address || booking.address || '',
     remarks: cca?.remarks || '',
     signature_data: includePrivate ? cca?.signature_data || '' : undefined,
+    customer_ip_address: includePrivate ? cca?.customer_ip_address || '' : '',
     supporting_documents: includeSupportingDocuments
       ? (cca?.supporting_documents || []).map((document: any) => ({ ...document, url: signedDocumentUrl(document) }))
       : [],
@@ -276,7 +289,7 @@ export const getPublicCca = async (req: Request, res: Response) => {
   try {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
-    return res.json({ success: true, data: responseData(result.booking, result.cca) });
+    return res.json({ success: true, data: responseData(result.booking, result.cca, false, false, true, true) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -316,9 +329,9 @@ export const submitPublicCca = async (req: Request, res: Response) => {
       payment_option: paymentOption,
       passenger_names: paxNames,
       contact_no: String(req.body.contact_no || ''),
-      billing_address: String(req.body.billing_address || ''),
       remarks: String(req.body.remarks || ''),
       signature_data: String(req.body.signature_data),
+      customer_ip_address: String(req.ip || req.socket.remoteAddress || '').trim(),
       supporting_documents: documents,
     };
     const changes = ccaChanges(result.cca, changedFields);

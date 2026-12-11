@@ -396,6 +396,7 @@ export const createBooking = async (
 
     const booking = await BookingModel.create({
       ...payload,
+      booking_creation_itinerary_html: payload.itinerary_html,
       add_by: user.user_login,
       add_date: new Date(),
       update_by: null,
@@ -408,7 +409,7 @@ export const createBooking = async (
       locked_by_name: null,
       locked_at: null,
       lock_session_id: null,
-    });
+    } as any);
 
     await writeBookingHistory({
       bookingId: String(booking._id),
@@ -461,7 +462,7 @@ export const downloadBookings = async (req: Request, res: Response): Promise<Res
     }).sort({ add_date: 1, createdAt: 1 }).lean();
 
     const canViewContacts = await hasBookingFeaturePermission(req, 'viewBookingContacts');
-    const excluded = new Set(['itinerary_html', 'assignment_history', 'remarks_history', 'cvv', '__v']);
+    const excluded = new Set(['itinerary_html', 'booking_creation_itinerary_html', 'assignment_history', 'remarks_history', 'cvv', '__v']);
     const columns = Array.from(new Set([
       ...Object.keys(BookingModel.schema.paths),
       ...bookings.flatMap(booking => Object.keys(booking)),
@@ -747,9 +748,9 @@ export const updateBooking = async (
       return res.status(403).json({ success: false, message: 'Your role does not have permission to change booking fares after creation' });
     }
     if (!(await hasBookingFeaturePermission(req, 'viewBookingContacts'))) {
-      payload.email = existing.email;
-      payload.billing_phone = existing.billing_phone;
-      payload.alternate_phone = existing.alternate_phone;
+      payload.email = String(existing.email || '');
+      payload.billing_phone = String(existing.billing_phone || '');
+      payload.alternate_phone = String(existing.alternate_phone || '');
     }
 
     Object.assign(existing, payload, {
@@ -1218,16 +1219,22 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
       const roleValue = String(actor?.user_role || '').trim();
       const role = rolesById.get(roleValue) || rolesByName.get(roleValue.toLowerCase());
       return {
+        userId: String(actor?.user_id ?? id ?? ''),
+        userLogin: String(actor?.user_login ?? login ?? ''),
         department: savedDepartment || role?.department_role || role?.role_name || '',
         person: name || actor?.user_name || login || actor?.user_login || id || 'Unknown',
       };
     };
 
     const departmentKey = ownDepartment.toLowerCase();
+    const currentUserId = String(user.user_id);
+    const currentUserLogin = String(user.user_login || '').toLowerCase();
+    const isCurrentUser = (actor: { userId: string; userLogin: string }) =>
+      actor.userId === currentUserId || actor.userLogin.trim().toLowerCase() === currentUserLogin;
     const entries: any[] = [];
     for (const row of historyRows) {
       const actor = resolveActor(row.update_by, row.update_by_login, row.update_by_name, row.department || '');
-      if (actor.department.trim().toLowerCase() !== departmentKey) continue;
+      if (actor.department.trim().toLowerCase() !== departmentKey || !isCurrentUser(actor)) continue;
       entries.push({
         booking_id: row.booking_id,
         pnr: row.pnr,
@@ -1241,7 +1248,7 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
     }
     for (const row of assignmentRows) {
       const assigner = resolveActor(row.assign_by, row.assign_by_login, row.assign_by_name);
-      if (assigner.department.trim().toLowerCase() === departmentKey) {
+      if (assigner.department.trim().toLowerCase() === departmentKey && isCurrentUser(assigner)) {
         entries.push({
           booking_id: row.booking_id,
           pnr: row.pnr,
@@ -1255,7 +1262,7 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
       }
       if (row.done_by || row.done_by_login) {
         const handler = resolveActor(String(row.done_by || ''), String(row.done_by_login || ''), String(row.done_by_name || ''));
-        if (handler.department.trim().toLowerCase() === departmentKey) {
+        if (handler.department.trim().toLowerCase() === departmentKey && isCurrentUser(handler)) {
           entries.push({
             booking_id: row.booking_id,
             pnr: row.pnr,
@@ -1339,7 +1346,7 @@ export const createBookingAssignment = async (
       _id: booking_id,
       delete_status: false,
       ...(visibilityFilter || {}),
-    }).select('pnr itinerary_html');
+    }).select('pnr itinerary_html add_by booking_creation_itinerary_html');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -1368,15 +1375,24 @@ export const createBookingAssignment = async (
     let assignee: any;
     if (departmentName.trim().toLowerCase() === 'agent') {
       const creator = String(booking.add_by || '').trim();
+      const escapedCreator = creator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const creatorConditions: Record<string, unknown>[] = [
         { user_login: creator },
         { user_name: creator },
       ];
+      if (creator) {
+        creatorConditions.push({ user_login: { $regex: `^${escapedCreator}$`, $options: 'i' } });
+        creatorConditions.push({ user_name: { $regex: `^${escapedCreator}$`, $options: 'i' } });
+      }
       if (/^\d+$/.test(creator)) creatorConditions.push({ user_id: Number(creator) });
+      const creatorUploaderId = String(booking.booking_creation_itinerary_html || '')
+        .match(/<img\b[^>]*data-uploader-id\s*=\s*(["'])(\d+)\1/i)?.[2];
+      if (creatorUploaderId) creatorConditions.push({ user_id: Number(creatorUploaderId) });
       assignee = await User.findOne({
-        $or: creatorConditions,
-        user_status: 'Enabled',
-        delete_status: 'False',
+        $and: [
+          { $or: creatorConditions },
+          { $or: [{ delete_status: 'False' }, { delete_status: { $exists: false } }, { delete_status: null }] },
+        ],
       }).select('user_id user_login user_name user_role').lean();
       if (!assignee) {
         return res.status(400).json({ success: false, message: 'Booking creator could not be found for Agent assignment' });
