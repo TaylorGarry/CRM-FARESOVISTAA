@@ -8,6 +8,7 @@ export interface MenuPermission {
   roleper_status?: string;
   dashboardPer?: boolean | number;
   downloadCcaReport?: boolean;
+  sendCca?: boolean;
   downloadBookings?: boolean;
   changeBookingFares?: boolean;
   viewBookingContacts?: boolean;

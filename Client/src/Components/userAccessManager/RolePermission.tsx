@@ -13,6 +13,7 @@ interface RolePermission {
   dashboardPer: boolean;
   mcoReport: boolean;
   downloadCcaReport: boolean;
+  sendCca: boolean;
   downloadBookings: boolean;
   changeBookingFares: boolean;
   viewBookingContacts: boolean;
@@ -56,6 +57,7 @@ const RolePermission: React.FC = () => {
     dashboardPer: false,
     mcoReport: false,
     downloadCcaReport: false,
+    sendCca: false,
     downloadBookings: false,
     changeBookingFares: false,
     viewBookingContacts: false,
@@ -129,6 +131,7 @@ const RolePermission: React.FC = () => {
         dashboardPer: Boolean(permission.dashboardPer),
         mcoReport: Boolean(permission.mcoReport),
         downloadCcaReport: Boolean(permission.downloadCcaReport),
+        sendCca: Boolean(permission.sendCca),
         downloadBookings: Boolean(permission.downloadBookings),
         changeBookingFares: Boolean(permission.changeBookingFares),
         viewBookingContacts: Boolean(permission.viewBookingContacts),
@@ -164,6 +167,7 @@ const RolePermission: React.FC = () => {
           dashboardPer: false,
           mcoReport: false,
           downloadCcaReport: false,
+          sendCca: false,
           downloadBookings: false,
           changeBookingFares: false,
           viewBookingContacts: false,
@@ -290,7 +294,7 @@ const RolePermission: React.FC = () => {
   const resetForm = () => {
     setFormData({
       roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
-      cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false,
+      cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
       downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
       roleper_status: 'Enabled', additional_permissions: []
     });
@@ -301,7 +305,7 @@ const RolePermission: React.FC = () => {
   const resetFormFields = () => {
     setFormData({
       roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
-      cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false,
+      cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
       downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
       roleper_status: 'Enabled', additional_permissions: []
     });
@@ -395,7 +399,7 @@ const RolePermission: React.FC = () => {
                   setIsEdit(false);
                   setFormData({
                     roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
-                    cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false,
+                    cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
                     downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
                     roleper_status: 'Enabled', additional_permissions: []
                   });
@@ -754,6 +758,14 @@ const RolePermission: React.FC = () => {
                         on={formData.downloadCcaReport}
                         onClick={() => setFormData(prev => ({ ...prev, downloadCcaReport: !prev.downloadCcaReport }))}
                       />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[12px] sm:text-[13px] font-medium text-black">Send CCA to customer</p>
+                        <p className="text-[11px] text-black/60">{formData.sendCca ? 'Enabled' : 'Disabled'}</p>
+                      </div>
+                      <ToggleSwitch on={formData.sendCca} onClick={() => setFormData(prev => ({ ...prev, sendCca: !prev.sendCca }))} />
                     </div>
 
                     <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">

@@ -154,10 +154,10 @@ export const listPermissions = async (req: AuthRequest, res: Response) => {
 
 export const savePermission = async (req: AuthRequest, res: Response) => {
   try {
-    const { roleper_roleid, roleper_mainmenu = [], roleper_submenu = [], roleper_status = 'Enabled', dashboardPer = false, mcoReport = false, downloadCcaReport = false, downloadBookings = false, changeBookingFares = false, viewBookingContacts = false, viewBookingWorkLog = false } = req.body;
+    const { roleper_roleid, roleper_mainmenu = [], roleper_submenu = [], roleper_status = 'Enabled', dashboardPer = false, mcoReport = false, downloadCcaReport = false, sendCca = false, downloadBookings = false, changeBookingFares = false, viewBookingContacts = false, viewBookingWorkLog = false } = req.body;
     if (!roleper_roleid) return res.status(400).json({ success: false, message: 'Role is required' });
     const existing = await RolePermission.findOne({ roleper_roleid, delete_status: 'False' });
-    const data = { roleper_mainmenu, roleper_submenu, roleper_status, dashboardPer, mcoReport, downloadCcaReport, downloadBookings, changeBookingFares, viewBookingContacts, viewBookingWorkLog, update_by: actor(req), ...(existing ? {} : { add_by: actor(req) }) };
+    const data = { roleper_mainmenu, roleper_submenu, roleper_status, dashboardPer, mcoReport, downloadCcaReport, sendCca, downloadBookings, changeBookingFares, viewBookingContacts, viewBookingWorkLog, update_by: actor(req), ...(existing ? {} : { add_by: actor(req) }) };
     const permission = existing ? await RolePermission.findByIdAndUpdate(existing._id, data, { new: true }) : await RolePermission.create({ roleper_roleid, ...data });
     res.status(existing ? 200 : 201).json({ success: true, message: 'Permissions saved successfully', data: permission });
   } catch { res.status(500).json({ success: false, message: 'Failed to save permissions' }); }

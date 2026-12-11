@@ -75,6 +75,18 @@ const canDownloadCcaReport = async (req: Request) => {
   return Boolean(permission?.downloadCcaReport);
 };
 
+const canSendCca = async (req: Request) => {
+  if (isAdminRequest(req)) return true;
+  const roleId = String((req as any).user?.user_role || '').trim();
+  if (!roleId) return false;
+  const permission = await RolePermission.findOne({
+    roleper_roleid: roleId,
+    roleper_status: 'Enabled',
+    delete_status: 'False',
+  }).select('sendCca').lean();
+  return Boolean(permission?.sendCca);
+};
+
 const CCA_CHANGE_LABELS: Record<string, string> = {
   customer_email: 'Customer Email',
   passenger_names: 'Passenger Names',
@@ -262,8 +274,8 @@ export const getCcaReport = async (req: Request, res: Response) => {
 
 export const sendCca = async (req: Request, res: Response) => {
   try {
-    if (!isAdminRequest(req)) {
-      return res.status(403).json({ success: false, message: 'Only administrators can edit or send CCA details' });
+    if (!await canSendCca(req)) {
+      return res.status(403).json({ success: false, message: 'Your role does not have permission to send CCA forms' });
     }
     const booking = await BookingModel.findById(req.params.id).lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
