@@ -8,6 +8,7 @@ interface MaskedInputProps {
   maxLength?: number;
   digitsOnly?: boolean;
   defaultRevealed?: boolean;
+  disabled?: boolean;
 }
 
 const MaskedInput: React.FC<MaskedInputProps> = ({
@@ -18,6 +19,7 @@ const MaskedInput: React.FC<MaskedInputProps> = ({
   maxLength,
   digitsOnly = false,
   defaultRevealed = false,
+  disabled = false,
 }) => {
   const [show, setShow] = useState(defaultRevealed);
 
@@ -38,15 +40,18 @@ const MaskedInput: React.FC<MaskedInputProps> = ({
         placeholder={placeholder}
         inputMode={digitsOnly ? 'numeric' : undefined}
         maxLength={maxLength}
+        disabled={disabled}
+        aria-disabled={disabled}
       />
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
+        disabled={disabled}
         tabIndex={-1}
         title={show ? 'Hide' : 'Show'}
         aria-label={show ? 'Hide value' : 'Show value'}
         aria-pressed={show}
-        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-md
+        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-md disabled:opacity-40 disabled:cursor-not-allowed
                    text-slate-400 hover:text-sky-700 hover:bg-sky-50
                    active:scale-95 transition-all"
       >

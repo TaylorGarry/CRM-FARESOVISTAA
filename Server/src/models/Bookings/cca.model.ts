@@ -1,6 +1,13 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export type CcaStatus = 'DRAFT' | 'SENT' | 'DONE';
+export interface ICCAChange {
+  field: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+  changed_at: Date;
+}
 
 export interface ICCA extends Document {
   booking_id: string;
@@ -22,6 +29,7 @@ export interface ICCA extends Document {
   remarks?: string;
   signature_data?: string;
   supporting_documents: { name: string; url: string; public_id?: string; resource_type?: string }[];
+  change_log: ICCAChange[];
   sent_at?: Date | null;
   completed_at?: Date | null;
 }
@@ -48,6 +56,16 @@ const CcaSchema = new Schema<ICCA>(
     signature_data: { type: String, default: '' },
     supporting_documents: {
       type: [{ name: String, url: String, public_id: String, resource_type: String }],
+      default: [],
+    },
+    change_log: {
+      type: [{
+        field: { type: String, required: true },
+        label: { type: String, required: true },
+        old_value: { type: String, default: '' },
+        new_value: { type: String, default: '' },
+        changed_at: { type: Date, default: Date.now },
+      }],
       default: [],
     },
     sent_at: { type: Date, default: null },

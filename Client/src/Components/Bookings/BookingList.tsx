@@ -6,6 +6,9 @@ import { MasterTable } from '../MangeMasters/MasterTable';
 import { api, type ActiveUser } from '../../services/api';
 import { assignBookingStatusApi } from '../../services/masterApi';
 import type { AssignBookingStatus } from '../../types/master';
+import { useAuth } from '../../hooks/useAuth';
+import { loadRolePermission } from '../../utils/permissions';
+import DateInput from '../../utils/DateInput';
 
 interface BookingFilters {
   pnr: string;
@@ -29,8 +32,15 @@ const initialFilters: BookingFilters = {
   to_date: '',
 };
 
+const isoToCalendarDate = (value: string) => value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : '';
+const calendarToIsoDate = (value: string) => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  return match ? `${match[3]}-${match[1]}-${match[2]}` : '';
+};
+
 const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [data, setData] = useState<BookingRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +53,11 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [total, setTotal] = useState(0);
+  const [canDownloadBookings, setCanDownloadBookings] = useState(false);
+  const [showExportRange, setShowExportRange] = useState(false);
+  const [exportStart, setExportStart] = useState('');
+  const [exportEnd, setExportEnd] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<BookingRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -51,13 +66,48 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [bookingStatuses, setBookingStatuses] = useState<AssignBookingStatus[]>([]);
+  const [bookingStatusColors, setBookingStatusColors] = useState<AssignBookingStatus[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    loadRolePermission(user)
+      .then(permission => { if (active) setCanDownloadBookings(Boolean(permission?.downloadBookings)); })
+      .catch(() => { if (active) setCanDownloadBookings(false); });
+    return () => { active = false; };
+  }, [user]);
+
+  const downloadBookingRange = async () => {
+    if (!exportStart || !exportEnd) return;
+    if (exportEnd < exportStart) {
+      toast.error('End date must be on or after start date');
+      return;
+    }
+    try {
+      setExporting(true);
+      const response = await bookingApi.downloadBookings(exportStart, exportEnd);
+      const url = URL.createObjectURL(response.data);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `bookings-${exportStart}-to-${exportEnd}.csv`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setShowExportRange(false);
+      toast.success('Booking details downloaded');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to download bookings');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
     assignBookingStatusApi.getAll()
       .then((res) => {
         if (active && res.data.success) {
-          setBookingStatuses(res.data.data.filter((status) => status.status === 'Enabled' && status.bookingstatusname.trim()));
+          const allStatuses = res.data.data.filter((status) => status.bookingstatusname.trim());
+          setBookingStatusColors(allStatuses);
+          setBookingStatuses(allStatuses.filter((status) => status.status === 'Enabled'));
         }
       })
       .catch(() => { if (active) toast.error('Failed to load booking statuses'); });
@@ -221,8 +271,13 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
     {
       key: 'assign_by',
       label: 'Assign By',
-      render: (v: string) => (
-        <span className="text-sm text-gray-700">{v || 'N/A'}</span>
+      render: (v: string, record: BookingRecord) => (
+        <span className="flex flex-col text-sm">
+          <span className="text-gray-700">{v || 'N/A'}</span>
+          {record.assign_by_department && (
+            <span className="text-xs text-gray-500">{record.assign_by_department}</span>
+          )}
+        </span>
       ),
     },
     {
@@ -285,6 +340,29 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
       ),
     },
   ];
+
+  const rowStyle = (record: BookingRecord): React.CSSProperties | undefined => {
+    const bookingStatus = String(record.booking_status || '').trim().toLowerCase();
+    const matchingStatuses = bookingStatusColors.filter((status) =>
+      status.bookingstatusname.trim().toLowerCase() === bookingStatus
+    );
+    const rowDepartment = String(record.assign_department || '').trim().toLowerCase();
+    const departmentStatus = matchingStatuses.find((status) => {
+      const statusRoleName = typeof status.role_id === 'object' && status.role_id
+        ? status.role_id.role_name
+        : status.role_name;
+      return String(statusRoleName || '').trim().toLowerCase() === rowDepartment;
+    });
+    const color = (departmentStatus || matchingStatuses[0])?.color;
+    const match = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(String(color || '').trim());
+    if (!match) return undefined;
+    const hex = match[1].length === 3 ? match[1].split('').map((part) => part + part).join('') : match[1];
+    const [red, green, blue] = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+    return {
+      backgroundColor: `rgba(${red}, ${green}, ${blue}, 0.2)`,
+      boxShadow: `inset 4px 0 0 ${color}`,
+    };
+  };
 
   const actions = (record: BookingRecord) => (
     <div className="relative flex justify-end">
@@ -403,6 +481,15 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-[rgb(97,118,101)]" />
               {total} {total === 1 ? 'booking' : 'bookings'}
             </span>
+            {!upcoming && canDownloadBookings && (
+              <button
+                type="button"
+                onClick={() => setShowExportRange(open => !open)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-gray-200 bg-white text-sm font-medium text-black hover:bg-gray-50"
+              >
+                Download Bookings
+              </button>
+            )}
             <button
               onClick={() => navigate('/bookings/new')}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-white bg-[rgb(97,118,101)] rounded-lg shadow-sm hover:bg-[rgb(80,100,85)] active:scale-[0.98] transition"
@@ -414,6 +501,27 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
             </button>
           </div>
         </div>
+
+        {showExportRange && canDownloadBookings && (
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 rounded-lg border border-gray-200 bg-white p-4">
+            <div>
+              <label className={filterLabelCls}>Start date</label>
+              <DateInput value={isoToCalendarDate(exportStart)} onChange={value => setExportStart(calendarToIsoDate(value))} />
+            </div>
+            <div>
+              <label className={filterLabelCls}>End date</label>
+              <DateInput value={isoToCalendarDate(exportEnd)} onChange={value => setExportEnd(calendarToIsoDate(value))} />
+            </div>
+            <button
+              type="button"
+              disabled={exporting || !exportStart || !exportEnd}
+              onClick={downloadBookingRange}
+              className="inline-flex items-center justify-center rounded-lg bg-[rgb(97,118,101)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {exporting ? 'Preparing...' : 'Download CSV'}
+            </button>
+          </div>
+        )}
 
         {/* Toolbar */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -608,6 +716,7 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
               data={data}
               loading={loading && !hasLoaded}
               actions={actions}
+              rowStyle={rowStyle}
               emptyMessage="No bookings found."
             />
           </div>

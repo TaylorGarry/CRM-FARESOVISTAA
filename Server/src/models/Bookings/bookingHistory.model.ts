@@ -8,6 +8,7 @@ export interface IBookingHistory extends Document {
   update_by: string;          // String(user_id)
   update_by_login: string;
   update_by_name: string;
+  department?: string;
   is_system: boolean;         // true for auto-generated entries ("Booking opened by X")
   created_at: Date;
   updated_at: Date;
@@ -26,6 +27,7 @@ const BookingHistorySchema = new Schema<IBookingHistory>(
     update_by: { type: String, default: '' },
     update_by_login: { type: String, default: '' },
     update_by_name: { type: String, default: '' },
+    department: { type: String, default: '' },
     is_system: { type: Boolean, default: false },
   },
   {

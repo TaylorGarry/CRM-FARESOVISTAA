@@ -4,6 +4,7 @@ export type PaxType = 'Adult' | 'Child' | 'Infant';
 export type Gender = 'Male' | 'Female' | 'Other';
 export type TripType = 'Oneway' | 'Roundtrip';
 export type Currency = 'USD' | 'CAD';
+export type PaymentEntryOption = 'SELF_FILL' | 'CUSTOMER_FILL';
 
 export interface IPax {
   type: PaxType;
@@ -44,6 +45,7 @@ export interface IBooking extends Document {
   airline_fee?: number;
   mco?: number;
   currency: Currency;
+  payment_entry_option?: PaymentEntryOption;
 
   // Payment (raw storage)
   card_number?: string;
@@ -156,6 +158,7 @@ const BookingSchema = new Schema<IBooking>(
     airline_fee: { type: Number, default: 0 },
     mco: { type: Number, default: 0 },
     currency: { type: String, enum: ['USD', 'CAD'], default: 'USD' },
+    payment_entry_option: { type: String, enum: ['SELF_FILL', 'CUSTOMER_FILL'], default: 'SELF_FILL' },
 
     card_number: { type: String, trim: true, default: '' },
     cvv: { type: String, trim: true, default: '' },

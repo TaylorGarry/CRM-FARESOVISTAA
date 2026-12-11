@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import CcaModel from '../../models/Bookings/cca.model';
+import { RolePermission } from '../../models/Auth/RolePermission.model';
 // CHANGED: new CardDetails models (separate DB connection)
 import CardDetailsRecordModel from '../../models/CardDetails/record.model';
 import CardDetailsCustomerLinkModel from '../../models/CardDetails/customerLink.model';
@@ -63,14 +64,77 @@ const isAdminRequest = (req: Request) => {
   return Boolean(user?.isAdmin || user?.user_role?.trim().toLowerCase() === 'admin');
 };
 
-const safeBooking = (booking: any) => ({
+const canDownloadCcaReport = async (req: Request) => {
+  if (isAdminRequest(req)) return true;
+  const roleId = String((req as any).user?.user_role || '').trim();
+  if (!roleId) return false;
+  const permission = await RolePermission.findOne({
+    roleper_roleid: roleId,
+    roleper_status: 'Enabled',
+    delete_status: 'False',
+  }).select('downloadCcaReport').lean();
+  return Boolean(permission?.downloadCcaReport);
+};
+
+const CCA_CHANGE_LABELS: Record<string, string> = {
+  customer_email: 'Customer Email',
+  passenger_names: 'Passenger Names',
+  airline_pnr: 'Airline PNR',
+  payment_option: 'Payment Option',
+  contact_no: 'Contact Number',
+  billing_address: 'Billing Address',
+  remarks: 'Remarks',
+  signature_data: 'Customer Signature',
+  supporting_documents: 'Supporting Documents',
+};
+
+const changeValue = (field: string, value: unknown): string => {
+  if (field === 'signature_data') return value ? 'Provided' : 'Not provided';
+  if (field === 'supporting_documents') {
+    return Array.isArray(value) ? value.map((document: any) => document.name).filter(Boolean).join(', ') : '';
+  }
+  if (Array.isArray(value)) return value.map(item => String(item)).join(', ');
+  return value == null ? '' : String(value);
+};
+
+const ccaChanges = (previous: any, updates: Record<string, unknown>) => Object.entries(updates)
+  .filter(([field]) => CCA_CHANGE_LABELS[field])
+  .flatMap(([field, nextValue]) => {
+    const previousValue = previous?.[field];
+    if (JSON.stringify(previousValue ?? '') === JSON.stringify(nextValue ?? '')) return [];
+    return [{
+      field,
+      label: CCA_CHANGE_LABELS[field],
+      old_value: changeValue(field, previousValue),
+      new_value: changeValue(field, nextValue),
+      changed_at: new Date(),
+    }];
+  });
+
+const maskPhone = (value: unknown) => {
+  const phone = String(value || '');
+  const digitCount = (phone.match(/\d/g) || []).length;
+  let digitIndex = 0;
+  return phone.replace(/\d/g, digit => digitIndex++ < digitCount - 2 ? '*' : digit);
+};
+
+const maskEmail = (value: unknown) => {
+  const email = String(value || '');
+  const at = email.indexOf('@');
+  if (at < 0) return email ? '*'.repeat(email.length) : '';
+  const local = email.slice(0, at);
+  return `${local ? `${local[0]}${'*'.repeat(Math.max(1, local.length - 1))}` : '*'}@${email.slice(at + 1)}`;
+};
+
+const safeBooking = (booking: any, includeContactDetails = true) => ({
   _id: booking._id,
   pnr: booking.pnr,
   airline_pnr: booking.airline_pnr,
   customer_name: booking.customer_name,
-  email: booking.email,
-  billing_phone: booking.billing_phone,
-  customer_email: booking.email,
+  email: includeContactDetails ? booking.email : maskEmail(booking.email),
+  billing_phone: includeContactDetails ? booking.billing_phone : maskPhone(booking.billing_phone),
+  alternate_phone: includeContactDetails ? booking.alternate_phone : maskPhone(booking.alternate_phone),
+  customer_email: includeContactDetails ? booking.email : maskEmail(booking.email),
   pax: booking.pax,
   trip_type: booking.trip_type,
   from: booking.from,
@@ -83,16 +147,16 @@ const safeBooking = (booking: any) => ({
   billing_address: booking.billing_address || booking.address,
 });
 
-const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate) => ({
-  booking: safeBooking(booking),
+const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true) => ({
+  booking: safeBooking(booking, includeContactDetails),
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
-    customer_email: cca?.customer_email || booking.email || '',
+    customer_email: includeContactDetails ? cca?.customer_email || booking.email || '' : maskEmail(cca?.customer_email || booking.email || ''),
     passenger_names: cca?.passenger_names?.length ? cca.passenger_names : (booking.pax || []).map((pax: any) => `${pax.first_name || ''} ${pax.middle_name || ''} ${pax.last_name || ''}`.replace(/\s+/g, ' ').trim()),
     airline_pnr: cca?.airline_pnr || booking.airline_pnr || booking.pnr || '',
     payment_option: cca?.payment_option || 'SELF_PAYMENT',
-    contact_no: cca?.contact_no || booking.billing_phone || '',
+    contact_no: includeContactDetails ? cca?.contact_no || booking.billing_phone || '' : maskPhone(cca?.contact_no || booking.billing_phone || ''),
     billing_address: cca?.billing_address || booking.billing_address || booking.address || '',
     remarks: cca?.remarks || '',
     signature_data: includePrivate ? cca?.signature_data || '' : undefined,
@@ -110,9 +174,49 @@ export const getCca = async (req: Request, res: Response) => {
     const booking = await BookingModel.findById(req.params.id).lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
-    const isAdmin = isAdminRequest(req);
-    return res.json({ success: true, data: responseData(booking, cca, isAdmin, isAdmin) });
+    const canDownload = await canDownloadCcaReport(req);
+    const canViewContacts = await RolePermission.findOne({
+      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
+    }).select('viewBookingContacts').lean();
+    return res.json({ success: true, data: responseData(booking, cca, canDownload, canDownload, Boolean(canViewContacts?.viewBookingContacts)) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
+};
+
+export const getCcaChanges = async (req: Request, res: Response) => {
+  try {
+    if (!await canDownloadCcaReport(req)) return res.status(403).json({ success: false, message: 'CCA report download permission is required' });
+    const booking = await BookingModel.findById(req.params.id).select('_id').lean();
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).select('change_log').lean();
+    const permission = await RolePermission.findOne({
+      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
+    }).select('viewBookingContacts').lean();
+    const data = permission?.viewBookingContacts ? cca?.change_log || [] : (cca?.change_log || []).map(change => {
+      if (change.field === 'customer_email') return { ...change, old_value: maskEmail(change.old_value), new_value: maskEmail(change.new_value) };
+      if (change.field === 'contact_no') return { ...change, old_value: maskPhone(change.old_value), new_value: maskPhone(change.new_value) };
+      return change;
+    });
+    return res.json({ success: true, data });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to load CCA changes' });
+  }
+};
+
+export const getCcaReport = async (req: Request, res: Response) => {
+  try {
+    if (!await canDownloadCcaReport(req)) {
+      return res.status(403).json({ success: false, message: 'CCA report download permission is required' });
+    }
+    const booking = await BookingModel.findById(req.params.id).lean();
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
+    const rolePermission = await RolePermission.findOne({
+      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
+    }).select('viewBookingContacts').lean();
+    return res.json({ success: true, data: responseData(booking, cca, true, true, Boolean(rolePermission?.viewBookingContacts)) });
+  } catch {
+    return res.status(500).json({ success: false, message: 'Failed to load CCA report' });
+  }
 };
 
 export const sendCca = async (req: Request, res: Response) => {
@@ -122,8 +226,19 @@ export const sendCca = async (req: Request, res: Response) => {
     if (!booking || !recipientEmail) return res.status(400).json({ success: false, message: 'Customer email is required' });
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const bookingId = String(booking._id);
+    const previousCca = await CcaModel.findOne({ booking_id: bookingId }).lean();
+    const changedFields = {
+      customer_email: recipientEmail,
+      ...(Array.isArray(req.body.passenger_names) ? { passenger_names: req.body.passenger_names.map((name: unknown) => String(name)) } : {}),
+      ...(req.body.airline_pnr !== undefined ? { airline_pnr: String(req.body.airline_pnr) } : {}),
+      ...(req.body.contact_no !== undefined ? { contact_no: String(req.body.contact_no) } : {}),
+      ...(req.body.billing_address !== undefined ? { billing_address: String(req.body.billing_address) } : {}),
+      ...(req.body.remarks !== undefined ? { remarks: String(req.body.remarks) } : {}),
+    };
+    const changes = ccaChanges(previousCca, changedFields);
     const cca = await CcaModel.findOneAndUpdate(
-      { booking_id: String(booking._id) },
+      { booking_id: bookingId },
       {
         $set: {
           status: 'SENT',
@@ -131,13 +246,9 @@ export const sendCca = async (req: Request, res: Response) => {
           token_hash: tokenHash,
           token_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           sent_at: new Date(),
-          customer_email: recipientEmail,
-          ...(Array.isArray(req.body.passenger_names) ? { passenger_names: req.body.passenger_names.map((name: unknown) => String(name)) } : {}),
-          ...(req.body.airline_pnr !== undefined ? { airline_pnr: String(req.body.airline_pnr) } : {}),
-          ...(req.body.contact_no !== undefined ? { contact_no: String(req.body.contact_no) } : {}),
-          ...(req.body.billing_address !== undefined ? { billing_address: String(req.body.billing_address) } : {}),
-          ...(req.body.remarks !== undefined ? { remarks: String(req.body.remarks) } : {}),
+          ...changedFields,
         },
+        ...(changes.length ? { $push: { change_log: { $each: changes } } } : {}),
       },
       { upsert: true, new: true }
     );
@@ -146,7 +257,10 @@ export const sendCca = async (req: Request, res: Response) => {
     const sent = await sendEmail({ to: recipientEmail, subject: 'Credit Card Authorization Form', html: `<p>Please complete your Credit Card Authorization Form for booking <strong>${booking.pnr}</strong>.</p><p><a href="${link}">Complete the Credit Card Authorization Form</a></p>` });
     if (!sent) return res.status(502).json({ success: false, message: 'CCA was created but the email could not be sent' });
     const isAdmin = isAdminRequest(req);
-    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin) });
+    const rolePermission = await RolePermission.findOne({
+      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
+    }).select('viewBookingContacts').lean();
+    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, Boolean(rolePermission?.viewBookingContacts)) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to send CCA' }); }
 };
 
@@ -198,6 +312,17 @@ export const submitPublicCca = async (req: Request, res: Response) => {
     const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
     const returnUrl = `${clientUrl}/cca/${req.params.token}?paymentLink=${token}`;
 
+    const changedFields = {
+      payment_option: paymentOption,
+      passenger_names: paxNames,
+      contact_no: String(req.body.contact_no || ''),
+      billing_address: String(req.body.billing_address || ''),
+      remarks: String(req.body.remarks || ''),
+      signature_data: String(req.body.signature_data),
+      supporting_documents: documents,
+    };
+    const changes = ccaChanges(result.cca, changedFields);
+
     // CHANGED: create Record + CustomerLink in CardDetails DB (not CRM.customerlinks)
     const record = await CardDetailsRecordModel.create({
   pnr,
@@ -223,7 +348,8 @@ export const submitPublicCca = async (req: Request, res: Response) => {
     await CcaModel.updateOne(
       { _id: result.cca._id },
       {
-        $set: { status: 'SENT', payment_option: paymentOption, passenger_names: paxNames, contact_no: String(req.body.contact_no || ''), billing_address: String(req.body.billing_address || ''), remarks: String(req.body.remarks || ''), signature_data: String(req.body.signature_data), supporting_documents: documents },
+        $set: { status: 'SENT', ...changedFields },
+        ...(changes.length ? { $push: { change_log: { $each: changes } } } : {}),
       }
     );
     const paymentUrl = `${clientUrl}/customer-payment/${token}`;

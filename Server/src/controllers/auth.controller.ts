@@ -308,7 +308,7 @@ export const createUser = async (req: AuthRequest, res: Response): Promise<void>
       delete_status: delete_status || 'False',
       code: '',
       forgot_date: null,
-      add_by: `${req.user?.user_name || req.user?.user_login || 'system'} (${req.user?.user_login || 'system'})`
+      add_by: req.user?.user_login || 'system'
     });
 
     await newUser.save();

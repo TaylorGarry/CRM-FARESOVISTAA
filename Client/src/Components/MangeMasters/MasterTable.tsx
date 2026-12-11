@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 
 interface Column<T = any> {
   key: keyof T | string;
@@ -13,10 +13,11 @@ interface MasterTableProps<T = any> {
   loading?: boolean;
   emptyMessage?: string;
   actions?: (record: T) => ReactNode;
+  rowStyle?: (record: T) => CSSProperties | undefined;
 }
 
 export const MasterTable = <T extends Record<string, any>>({
-  columns, data, loading = false, emptyMessage = 'No records found', actions,
+  columns, data, loading = false, emptyMessage = 'No records found', actions, rowStyle,
 }: MasterTableProps<T>) => {
   /* ---------- Loading state ---------- */
 if (loading) {
@@ -63,13 +64,13 @@ return (
             {columns.map((col) => (
               <th
                 key={String(col.key)}
-                className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wide text-black"
+                className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-normal text-black"
               >
                 {col.label}
               </th>
             ))}
             {actions && (
-              <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wide text-black">
+              <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-normal text-black">
                 Actions
               </th>
             )}
@@ -77,7 +78,7 @@ return (
         </thead>
         <tbody className="divide-y divide-gray-100">
           {data.map((record, index) => (
-            <tr key={index} className="hover:bg-gray-50 transition-colors">
+            <tr key={index} style={rowStyle?.(record)} className="hover:bg-gray-50 transition-colors">
               {columns.map((col) => (
                 <td key={String(col.key)} className="px-4 py-3 text-black">
                   {col.render
@@ -99,9 +100,12 @@ return (
     {/* ---------- Mobile stacked cards (< md) ---------- */}
     <div className="md:hidden space-y-3">
       {data.map((record, index) => (
-        <div key={index} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+        <div key={index} style={rowStyle?.(record)} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
           {/* Card header — first column as title, last column (status) if rendered */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 border-b border-gray-200">
+          <div
+            className="flex items-center justify-between gap-2 px-3 py-2 bg-gray-50 border-b border-gray-200"
+            style={{ backgroundColor: rowStyle?.(record)?.backgroundColor }}
+          >
             <div className="min-w-0 text-[13px] font-semibold text-black truncate">
               {columns[0]
                 ? (columns[0].render

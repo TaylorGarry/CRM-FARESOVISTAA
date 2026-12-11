@@ -28,7 +28,9 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
       {/* ---------- Left: menu button + brand ---------- */}
       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <button
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+          data-sidebar-toggle
+          onClick={() => setIsSidebarOpen(open => !open)}
+          aria-expanded={isSidebarOpen}
           className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600
                      hover:bg-gray-100 hover:text-gray-900 active:scale-95 transition"
           aria-label="Toggle navigation"

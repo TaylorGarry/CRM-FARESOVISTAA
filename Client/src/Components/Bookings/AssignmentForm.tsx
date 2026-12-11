@@ -14,8 +14,6 @@ interface DepartmentOption {
   roleId: string;
 }
 
-interface AssigneeOption { user_id: number; user_name: string; user_login: string; user_role: string }
-
 const AssignmentForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -24,9 +22,6 @@ const AssignmentForm: React.FC = () => {
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [department, setDepartment] = useState('');
-  const [assignee, setAssignee] = useState('');
-  const [users, setUsers] = useState<AssigneeOption[]>([]);
-  const [creator, setCreator] = useState<AssigneeOption | null>(null);
   const [bookingStatus, setBookingStatus] = useState('New Booking');
   const [remarks, setRemarks] = useState('');
   const [itineraryHtml, setItineraryHtml] = useState('');
@@ -40,10 +35,9 @@ const AssignmentForm: React.FC = () => {
       setLoading(true);
 
       try {
-        const [bookingResponse, roles, activeUsers] = await Promise.all([
+        const [bookingResponse, roles] = await Promise.all([
           bookingApi.getById(id),
           api.listRoles(),
-          api.listActiveUsers(),
         ]);
 
         if (!bookingResponse.data.success || !bookingResponse.data.data) {
@@ -85,13 +79,6 @@ const AssignmentForm: React.FC = () => {
 
         setBooking(bookingResponse.data.data);
         setDepartments(departmentOptions);
-        setUsers(activeUsers);
-        const bookingCreator = activeUsers.find((activeUser) =>
-          [String(activeUser.user_id), activeUser.user_login, activeUser.user_name]
-            .includes(String(bookingResponse.data.data?.add_by || '').trim())
-        ) || null;
-        setCreator(bookingCreator);
-
         // Use the same value as the dropdown option.
         setDepartment(
           matchingRole ? matchingRole._id || String(matchingRole.role_id) : ''
@@ -111,19 +98,11 @@ const AssignmentForm: React.FC = () => {
 
   const selectedDepartment = departments.find((item) => item.id === department);
   const isAgentDepartment = selectedDepartment?.name.trim().toLowerCase() === 'agent';
-  const departmentUsers = isAgentDepartment
-    ? (creator ? [creator] : [])
-    : users.filter((item) => item.user_role === selectedDepartment?.roleId || item.user_role === selectedDepartment?.name);
-
-  useEffect(() => {
-    setAssignee(isAgentDepartment ? String(creator?.user_id || '') : '');
-  }, [department, isAgentDepartment, creator]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
 
     if (!id || !department || !bookingStatus) return;
-    if (!assignee) { toast.error('Select a person to assign this booking to'); return; }
 
     try {
       setSaving(true);
@@ -131,7 +110,6 @@ const AssignmentForm: React.FC = () => {
       await bookingApi.createAssignment({
         booking_id: id,
         department,
-        assign_to: assignee,
         booking_status: bookingStatus,
         remarks,
         itinerary_html: itineraryHtml,
@@ -246,13 +224,14 @@ return (
             </select>
           </label>
 
-          <label className={labelCls}>
-            Assign To
-            <select required value={assignee} onChange={(event) => setAssignee(event.target.value)} className={inputCls} disabled={isAgentDepartment}>
-              <option value="">Select person</option>
-              {departmentUsers.map((item) => <option key={item.user_id} value={item.user_id}>{item.user_name} ({item.user_login})</option>)}
-            </select>
-          </label>
+          <div className={labelCls}>
+            Assignment behavior
+            <p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-normal text-black/70">
+              {isAgentDepartment
+                ? 'This booking will be assigned only to the user who created it.'
+                : 'The first person in this department to open the booking will be assigned to it.'}
+            </p>
+          </div>
 
           <label className={labelCls}>
             Booking Status
@@ -313,7 +292,7 @@ return (
 
           <button
             type="submit"
-            disabled={saving || !departments.length || !department || !assignee}
+            disabled={saving || !departments.length || !department}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-white
                        bg-[rgb(97,118,101)] rounded-lg
                        hover:bg-[rgb(80,100,85)] active:scale-[0.98] transition

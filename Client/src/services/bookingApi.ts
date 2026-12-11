@@ -33,6 +33,7 @@ export interface BookingRecord {
   airline_fee?: number;
   mco?: number;
   currency: 'USD' | 'CAD';
+  payment_entry_option?: 'SELF_FILL' | 'CUSTOMER_FILL';
 
   card_number?: string;
   cvv?: string;
@@ -86,6 +87,7 @@ export interface BookingRecord {
 
   add_by?: string | null;
   assign_by?: string | null;
+  assign_by_department?: string | null;
   assign_to?: string | null;
   assign_department?: string | null;
   add_date?: string;
@@ -175,6 +177,14 @@ export interface CcaData {
   content: CcaContent;
 }
 
+export interface CcaChange {
+  field: string;
+  label: string;
+  old_value: string;
+  new_value: string;
+  changed_at: string;
+}
+
 export interface MyLockResponse {
   success: boolean;
   has_lock: boolean;
@@ -238,6 +248,24 @@ interface AssignmentListResponse {
   data: BookingAssignmentRecord[];
 }
 
+export interface BookingWorkLogEntry {
+  booking_id: string;
+  pnr: string;
+  booking_status: string;
+  activity: string;
+  department: string;
+  person: string;
+  details: string;
+  happened_at: string;
+}
+
+export interface BookingWorkLogResponse {
+  success: boolean;
+  department: string;
+  count: number;
+  data: BookingWorkLogEntry[];
+}
+
 /* ------------------------------------------------------------------ */
 /* API                                                                 */
 /* ------------------------------------------------------------------ */
@@ -261,6 +289,11 @@ export const bookingApi = {
     from_date?: string;
     to_date?: string;
   }) => api.get<ListResponse>('/bookings', { params }),
+  downloadBookings: (start: string, end: string) => api.get<Blob>('/bookings/export', {
+    params: { start, end },
+    responseType: 'blob',
+  }),
+  getBookingWorkLog: () => api.get<BookingWorkLogResponse>('/bookings/working-log'),
 
   getById: (id: string) => api.get<ItemResponse>(`/bookings/${id}`),
 
@@ -298,7 +331,6 @@ export const bookingApi = {
   createAssignment: (data: {
     booking_id: string;
     department: string;
-    assign_to: string;
     booking_status: string;
     remarks: string;
     itinerary_html?: string;
@@ -309,15 +341,6 @@ export const bookingApi = {
 
   listAssignments: (params?: { page?: number; limit?: number }) =>
     api.get<AssignmentListResponse>('/bookings/assignments', { params }),
-
-  handleAssignment: (id: string, data: {
-    booking_status?: string;
-    remarks?: string;
-    handled?: boolean;
-  }) => api.patch<{ success: boolean; message: string; data: BookingAssignmentRecord }>(
-    `/bookings/assignments/${id}/handle`,
-    data
-  ),
 
   /* ---------------- Per-tab partial saves ---------------- */
 
@@ -354,6 +377,8 @@ deleteItineraryImage: (publicId: string) =>
   api.post('/bookings/itinerary/delete-image', { public_id: publicId }),
 
   getCca: (id: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/booking/${id}`),
+  getCcaReport: (id: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/booking/${id}/report`),
+  getCcaChanges: (id: string) => api.get<{ success: boolean; data: CcaChange[] }>(`/cca/booking/${id}/changes`),
   sendCca: (id: string, data?: Partial<CcaData['cca']>) => api.post<{ success: boolean; message: string; data: CcaData }>(`/cca/booking/${id}/send`, data),
   getPublicCca: (token: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/public/${token}`),
   submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string; data?: { paymentUrl?: string } }>(`/cca/public/${token}/submit`, formData),

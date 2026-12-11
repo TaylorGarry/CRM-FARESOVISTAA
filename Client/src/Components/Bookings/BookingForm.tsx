@@ -16,6 +16,8 @@ import {
 import { handleFormKeyDown } from '../../utils/handleFormKeyDown';
 import DateInput from '../../utils/DateInput';
 import MaskedInput from '../../utils/MaskedInput';
+import { useAuth } from '../../hooks/useAuth';
+import { loadRolePermission } from '../../utils/permissions';
 
 const emptyPax: BookingPax = {
   type: 'Adult',
@@ -55,6 +57,7 @@ const initialForm = {
   airline_fee: '',
   mco: '',
   currency: 'USD' as 'USD' | 'CAD',
+  payment_entry_option: 'SELF_FILL' as 'SELF_FILL' | 'CUSTOMER_FILL',
   card_number: '',
   card_holder_name: '',
   cvv: '',
@@ -96,6 +99,8 @@ const BookingForm: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
+  const { user } = useAuth();
+  const [canChangeFares, setCanChangeFares] = useState(false);
 
   const [form, setForm] = useState<FormState>(initialForm);
   const [saleTypes, setSaleTypes] = useState<SaleType[]>([]);
@@ -103,6 +108,14 @@ const BookingForm: React.FC = () => {
   const [cardTypes, setCardTypes] = useState<CardType[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadRolePermission(user).then(permission => {
+      if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
+    }).catch(() => { if (active) setCanChangeFares(false); });
+    return () => { active = false; };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -199,6 +212,7 @@ const BookingForm: React.FC = () => {
             airline_fee: String(b.airline_fee ?? ''),
             mco: String(b.mco ?? ''),
             currency: b.currency || 'USD',
+            payment_entry_option: b.payment_entry_option || 'SELF_FILL',
             card_number: b.card_number || '',
             cvv: b.cvv || '',
             card_holder_name: b.card_holder_name || '',
@@ -234,6 +248,16 @@ const BookingForm: React.FC = () => {
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const customerFillsPayment = form.payment_entry_option === 'CUSTOMER_FILL';
+  const updatePaymentEntryOption = (value: FormState['payment_entry_option']) => setForm((prev) => ({
+    ...prev,
+    payment_entry_option: value,
+    ...(value === 'CUSTOMER_FILL' ? {
+      card_number: '', card_holder_name: '', cvv: '', card_type: '',
+      card_expiry_month: '', card_expiry_year: '', billing_address: '',
+    } : {}),
+  }));
 
   const addPax = () =>
     setForm((prev) => ({ ...prev, pax: [...prev.pax, { ...emptyPax }] }));
@@ -314,6 +338,7 @@ const BookingForm: React.FC = () => {
         airline_fee: Number(form.airline_fee) || 0,
         mco: computedMco,
         currency: form.currency,
+        payment_entry_option: form.payment_entry_option,
         card_number: form.card_number.trim(),
         cvv: form.cvv.trim(),
         card_holder_name: form.card_holder_name.trim(),
@@ -804,6 +829,7 @@ return (
               step="0.01"
               className={inputCls}
               value={form.total_amount}
+              disabled={isEdit && !canChangeFares}
               onChange={(e) => update('total_amount', e.target.value)}
               placeholder="0.00"
             />
@@ -815,6 +841,7 @@ return (
               step="0.01"
               className={inputCls}
               value={form.ticket_cost}
+              disabled={isEdit && !canChangeFares}
               onChange={(e) => update('ticket_cost', e.target.value)}
               placeholder="0.00"
             />
@@ -826,6 +853,7 @@ return (
               step="0.01"
               className={inputCls}
               value={form.airline_fee}
+              disabled={isEdit && !canChangeFares}
               onChange={(e) => update('airline_fee', e.target.value)}
               placeholder="0.00"
             />
@@ -850,6 +878,7 @@ return (
             <select
               className={inputCls}
               value={form.currency}
+              disabled={isEdit && !canChangeFares}
               onChange={(e) => update('currency', e.target.value as 'USD' | 'CAD')}
             >
               {CURRENCIES.map((c) => (
@@ -870,6 +899,22 @@ return (
           </svg>
         }
       >
+        <div className="mb-5 max-w-sm">
+          <label className={labelCls}>Who will fill the payment info?</label>
+          <select
+            className={inputCls}
+            value={form.payment_entry_option}
+            onChange={(e) => updatePaymentEntryOption(e.target.value as FormState['payment_entry_option'])}
+          >
+            <option value="SELF_FILL">Self Fill</option>
+            <option value="CUSTOMER_FILL">Customer Fill</option>
+          </select>
+        </div>
+        {customerFillsPayment && (
+          <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-black">
+            The customer will enter their payment details. Card fields are disabled for this booking.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className={labelCls}>Card Number</label>
@@ -880,6 +925,7 @@ return (
               placeholder="Card Number"
               digitsOnly
               maxLength={19}
+              disabled={customerFillsPayment}
             />
           </div>
           <div>
@@ -887,6 +933,7 @@ return (
             <input
               className={inputCls}
               value={form.card_holder_name}
+              disabled={customerFillsPayment}
               onChange={(e) => update('card_holder_name', e.target.value)}
               placeholder="Card Holder Name"
             />
@@ -900,6 +947,7 @@ return (
               placeholder="CVV"
               digitsOnly
               maxLength={4}
+              disabled={customerFillsPayment}
             />
           </div>
           <div>
@@ -907,6 +955,7 @@ return (
             <select
               className={inputCls}
               value={form.card_type}
+              disabled={customerFillsPayment}
               onChange={(e) => update('card_type', e.target.value)}
             >
               <option value="">Select Card</option>
@@ -923,6 +972,7 @@ return (
             <select
               className={inputCls}
               value={form.card_expiry_year}
+              disabled={customerFillsPayment}
               onChange={(e) => update('card_expiry_year', e.target.value)}
             >
               <option value="">Select Expiry Year</option>
@@ -936,6 +986,7 @@ return (
             <select
               className={inputCls}
               value={form.card_expiry_month}
+              disabled={customerFillsPayment}
               onChange={(e) => update('card_expiry_month', e.target.value)}
             >
               <option value="">Select Expiry Month</option>
@@ -966,6 +1017,7 @@ return (
               className={`${inputCls} resize-y`}
               rows={3}
               value={form.billing_address}
+              disabled={customerFillsPayment}
               onChange={(e) => update('billing_address', e.target.value)}
               placeholder="Billing Address"
             />

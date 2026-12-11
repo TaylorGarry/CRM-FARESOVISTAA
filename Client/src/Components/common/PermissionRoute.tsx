@@ -5,6 +5,7 @@ import {
   getFirstAllowedPath,
   hasRoutePermission,
   isAdminUser,
+  loadRolePermission,
   loadUserPermission,
 } from '../../utils/permissions';
 
@@ -17,6 +18,15 @@ const PermissionRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   useEffect(() => {
     let active = true;
     const checkPermission = async () => {
+      if (location.pathname === '/bookings/working-log') {
+        try {
+          const rolePermission = await loadRolePermission(user);
+          if (active) setAllowed(Boolean(rolePermission?.viewBookingWorkLog));
+        } catch {
+          if (active) setAllowed(false);
+        }
+        return;
+      }
       if (isAdminUser(user)) {
         if (active) setAllowed(true);
         return;

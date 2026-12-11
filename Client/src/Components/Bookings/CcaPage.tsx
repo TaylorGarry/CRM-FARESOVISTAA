@@ -2,6 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { bookingApi, type CcaData } from '../../services/bookingApi';
+import { useAuth } from '../../hooks/useAuth';
+import { isAdminUser } from '../../utils/permissions';
+import { apiService } from '../../services/api';
 
 interface SectionProps {
   icon: React.ReactNode;
@@ -28,6 +31,8 @@ const Section: React.FC<SectionProps> = ({ icon, title, children }) => (
 const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => {
   const { id, token } = useParams<{ id?: string; token?: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [canDownload, setCanDownload] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [data, setData] = useState<CcaData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +50,35 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [signed, setSigned] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadingChanges, setDownloadingChanges] = useState(false);
   const drawing = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    const checkDownloadPermission = async () => {
+      if (publicMode || !user) {
+        setCanDownload(false);
+        return;
+      }
+      if (isAdminUser(user)) {
+        setCanDownload(true);
+        return;
+      }
+      try {
+        const permissions = await apiService.listPermissions();
+        const rolePermission = permissions.find((permission: any) =>
+          String(permission.roleper_roleid) === String(user.user_role) &&
+          permission.roleper_status === 'Enabled'
+        );
+        if (active) setCanDownload(Boolean(rolePermission?.downloadCcaReport));
+      } catch {
+        if (active) setCanDownload(false);
+      }
+    };
+    void checkDownloadPermission();
+    return () => { active = false; };
+  }, [publicMode, user]);
 
   useEffect(() => {
     const load = async () => {
@@ -100,6 +133,64 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   };
   const removeDocument = (index: number) => setDocuments((previous) => previous.filter((_, documentIndex) => documentIndex !== index));
   const formatFileSize = (size: number) => size < 1024 * 1024 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+
+  const downloadChanges = async () => {
+    if (!id) return;
+    try {
+      setDownloadingChanges(true);
+      const response = await bookingApi.getCcaChanges(id);
+      const changes = response.data.data;
+      if (!changes.length) {
+        toast('No CCA changes have been recorded yet.');
+        return;
+      }
+      const csvCell = (value: unknown) => {
+        let text = String(value ?? '');
+        if (/^[=+@-]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
+      const rows = [
+        ['Changed At', 'Field', 'Previous Value', 'New Value'],
+        ...changes.map(change => [
+          new Date(change.changed_at).toLocaleString(),
+          change.label,
+          change.old_value,
+          change.new_value,
+        ]),
+      ];
+      const csv = `\uFEFF${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}`;
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `CCA-${(data?.booking.pnr || 'booking').replace(/[^a-z0-9_-]/gi, '-')}-changes.csv`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to download CCA changes');
+    } finally {
+      setDownloadingChanges(false);
+    }
+  };
+
+  const downloadPdf = async () => {
+    if (!id) return;
+    try {
+      setDownloadingPdf(true);
+      const response = await bookingApi.getCcaReport(id);
+      const report = response.data.data;
+      setData(report);
+      const previousTitle = document.title;
+      document.title = `CCA-${report.booking.pnr || 'booking'}`;
+      window.setTimeout(() => {
+        window.print();
+        window.setTimeout(() => { document.title = previousTitle; }, 1000);
+      }, 100);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Failed to download CCA report');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const send = async () => {
     if (!id) return;
@@ -211,7 +302,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   const readOnly = cca.status === 'DONE';
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 font-normal tracking-normal">
+    <div id="cca-print-area" className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 font-normal tracking-normal">
 
       {/* ---------- Page header ---------- */}
       <div className="rounded-lg bg-white border border-gray-200 p-4 sm:p-6">
@@ -254,7 +345,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium rounded-lg
+              className="cca-no-print self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium rounded-lg
                          bg-white border border-gray-200 text-black hover:bg-gray-50 active:scale-[0.98] transition"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -263,6 +354,26 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
               </svg>
               Back
             </button>
+          )}
+          {canDownload && (
+            <div className="cca-no-print flex flex-wrap gap-2 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={downloadPdf}
+                disabled={!data || downloadingPdf}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium rounded-lg bg-[rgb(97,118,101)] text-white hover:bg-[rgb(80,100,85)] disabled:opacity-50"
+              >
+                {downloadingPdf ? 'Preparing...' : 'Download PDF'}
+              </button>
+              <button
+                type="button"
+                onClick={downloadChanges}
+                disabled={!data || downloadingChanges}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium rounded-lg bg-white border border-gray-200 text-black hover:bg-gray-50 disabled:opacity-50"
+              >
+                {downloadingChanges ? 'Preparing...' : 'Download Changes'}
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -716,7 +827,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       )}
 
       {/* ---------- Actions ---------- */}
-      <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pb-4">
+      <div className="cca-no-print flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pb-4">
         {!publicMode && cca.status !== 'DONE' && (
           <button
             type="button"
