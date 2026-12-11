@@ -172,7 +172,12 @@ export interface CcaContent {
 }
 
 export interface CcaData {
-  booking: Pick<BookingRecord, '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'pax' | 'trip_type' | 'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' | 'billing_address'> & { customer_email?: string };
+  booking: Pick<BookingRecord,
+    '_id' | 'pnr' | 'airline_pnr' | 'customer_name' | 'email' | 'billing_phone' | 'pax' | 'trip_type' |
+    'from' | 'destination' | 'departure_date' | 'return_date' | 'itinerary_html' | 'total_amount' | 'currency' |
+    'billing_address' | 'payment_entry_option' | 'card_number' | 'card_holder_name' | 'cvv' |
+    'card_expiry_month' | 'card_expiry_year'
+  > & { customer_email?: string };
   cca: { _id?: string; status: 'DRAFT' | 'SENT' | 'DONE'; payment_option?: 'SELF_PAYMENT' | 'GIVE_CARD_DETAILS'; customer_email?: string; passenger_names?: string[]; airline_pnr?: string; contact_no?: string; billing_address?: string; remarks?: string; signature_data?: string; customer_ip_address?: string; supporting_documents?: { name: string; url: string }[]; };
   content: CcaContent;
 }
@@ -381,7 +386,7 @@ deleteItineraryImage: (publicId: string) =>
   getCcaChanges: (id: string) => api.get<{ success: boolean; data: CcaChange[] }>(`/cca/booking/${id}/changes`),
   sendCca: (id: string, data?: Partial<CcaData['cca']>) => api.post<{ success: boolean; message: string; data: CcaData }>(`/cca/booking/${id}/send`, data),
   getPublicCca: (token: string) => api.get<{ success: boolean; data: CcaData }>(`/cca/public/${token}`),
-  submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string; data?: { paymentUrl?: string } }>(`/cca/public/${token}/submit`, formData),
+  submitPublicCca: (token: string, formData: FormData) => api.post<{ success: boolean; message: string }>(`/cca/public/${token}/submit`, formData),
   getCustomerPayment: (token: string) => api.get<{ success: boolean; data: CustomerPaymentData }>(`/cca/customer-payment/${token}`),
   saveCustomerPaymentDetails: (token: string, data: Omit<CustomerPaymentData, 'paymentOption' | 'status' | 'expiresAt' | 'returnUrl'>) => api.post<{ success: boolean; message: string; data: { returnUrl: string } }>(`/cca/customer-payment/${token}/save`, data),
   finalizePublicCca: (token: string, data: { customer_link_token: string }) => api.post<{ success: boolean; message: string }>(`/cca/public/${token}/finalize`, data),
