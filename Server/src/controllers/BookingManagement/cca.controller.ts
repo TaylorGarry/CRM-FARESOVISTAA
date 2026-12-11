@@ -266,12 +266,17 @@ export const sendCca = async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, message: 'Only administrators can edit or send CCA details' });
     }
     const booking = await BookingModel.findById(req.params.id).lean();
-    const recipientEmail = String(req.body.customer_email || booking?.email || '').trim().toLowerCase();
-    if (!booking || !recipientEmail) return res.status(400).json({ success: false, message: 'Customer email is required' });
-    const token = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     const bookingId = String(booking._id);
     const previousCca = await CcaModel.findOne({ booking_id: bookingId }).lean();
+    // The UI may intentionally mask contact data for roles without contact-view
+    // permission. Never use that display value as an email recipient.
+    const recipientEmail = String(booking.email || previousCca?.customer_email || '').trim().toLowerCase();
+    if (!/^[^\s@*]+@[^\s@*]+\.[^\s@*]+$/.test(recipientEmail)) {
+      return res.status(400).json({ success: false, message: 'A valid customer email is required on the booking before sending the CCA' });
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const changedFields = {
       customer_email: recipientEmail,
       ...(Array.isArray(req.body.passenger_names) ? { passenger_names: req.body.passenger_names.map((name: unknown) => String(name)) } : {}),
