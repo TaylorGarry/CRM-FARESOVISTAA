@@ -37,6 +37,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   const { user } = useAuth();
   const isAdmin = Boolean(user && isAdminUser(user));
   const [canDownload, setCanDownload] = useState(false);
+  const [canSendCca, setCanSendCca] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [data, setData] = useState<CcaData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,17 +61,20 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   useEffect(() => {
     let active = true;
     const checkDownloadPermission = async () => {
-      if (isCustomerView || !user) { setCanDownload(false); return; }
-      if (isAdminUser(user)) { setCanDownload(true); return; }
+      if (isCustomerView || !user) { setCanDownload(false); setCanSendCca(false); return; }
+      if (isAdminUser(user)) { setCanDownload(true); setCanSendCca(true); return; }
       try {
         const permissions = await apiService.listPermissions();
         const rolePermission = permissions.find((permission: any) =>
           String(permission.roleper_roleid) === String(user.user_role) &&
           permission.roleper_status === 'Enabled'
         );
-        if (active) setCanDownload(Boolean(rolePermission?.downloadCcaReport));
+        if (active) {
+          setCanDownload(Boolean(rolePermission?.downloadCcaReport));
+          setCanSendCca(Boolean(rolePermission?.sendCca));
+        }
       } catch {
-        if (active) setCanDownload(false);
+        if (active) { setCanDownload(false); setCanSendCca(false); }
       }
     };
     void checkDownloadPermission();
@@ -161,7 +165,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   };
 
   const send = async () => {
-    if (!id || !isAdmin || isCustomerView) return;
+    if (!id || isCustomerView || (!isAdmin && !canSendCca)) return;
     try {
       setSubmitting(true);
       await bookingApi.sendCca(id, { ...form, customer_email: customerEmail, passenger_names: passengerNames, airline_pnr: airlinePnr });
@@ -562,7 +566,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
 
       {/* ---------- Actions ---------- */}
       <div className="cca-no-print flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3 pb-4">
-        {!isCustomerView && isAdmin && cca.status !== 'DONE' && (
+        {!isCustomerView && (isAdmin || canSendCca) && cca.status !== 'DONE' && (
           <button type="button" onClick={send} disabled={submitting} className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[rgb(97,118,101)] text-white text-sm font-medium rounded-lg hover:bg-[rgb(80,100,85)] active:scale-[0.98] transition disabled:opacity-50 disabled:cursor-not-allowed">
             {submitting ? (<><svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>Sending...</>) : (<><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>Send Now</>)}
           </button>

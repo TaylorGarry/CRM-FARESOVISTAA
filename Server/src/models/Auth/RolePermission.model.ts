@@ -11,6 +11,7 @@ export interface IRolePermission extends Document {
   dashboardPer: boolean;
   mcoReport: boolean;
   downloadCcaReport: boolean;
+  sendCca: boolean;
   downloadBookings: boolean;
   changeBookingFares: boolean;
   viewBookingContacts: boolean;
@@ -35,6 +36,7 @@ const RolePermissionSchema = new Schema<IRolePermission>({
   dashboardPer: { type: Boolean, default: false },
   mcoReport: { type: Boolean, default: false },
   downloadCcaReport: { type: Boolean, default: false },
+  sendCca: { type: Boolean, default: false },
   downloadBookings: { type: Boolean, default: false },
   changeBookingFares: { type: Boolean, default: false },
   viewBookingContacts: { type: Boolean, default: false },
