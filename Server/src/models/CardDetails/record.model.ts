@@ -1,4 +1,3 @@
-import cardDetailsConnection from '../../config/cardDetailsDb';
 import { Schema, Document, Types } from 'mongoose';
 
 export type CardDetailsRecordStatus =
@@ -42,9 +41,4 @@ const CardDetailsRecordSchema = new Schema<ICardDetailsRecord>(
     bookingId: { type: Schema.Types.ObjectId, default: null, index: true },
   },
   { timestamps: true, collection: 'records', versionKey: false }
-);
-
-export default cardDetailsConnection.model<ICardDetailsRecord>(
-  'CardDetailsRecord',
-  CardDetailsRecordSchema
 );

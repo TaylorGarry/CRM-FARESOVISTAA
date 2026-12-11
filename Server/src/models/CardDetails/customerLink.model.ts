@@ -1,5 +1,4 @@
 import { Schema, Document, Types } from 'mongoose';
-import cardDetailsConnection from '../../config/cardDetailsDb';
 
 export type CardDetailsLinkStatus =
   | 'PENDING'
@@ -57,8 +56,3 @@ const CardDetailsLinkSchema = new Schema<ICardDetailsLink>(
 
 CardDetailsLinkSchema.index({ status: 1, createdAt: -1 });
 CardDetailsLinkSchema.index({ expiresAt: 1, status: 1 });
-
-export default cardDetailsConnection.model<ICardDetailsLink>(
-  'CardDetailsCustomerLink',
-  CardDetailsLinkSchema
-);

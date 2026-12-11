@@ -1,6 +1,4 @@
 import mongoose from "mongoose";
-// database.ts — existing code untouched, just add this import at the top
-import '../config/cardDetailsDb'; // opens the CardDetails connection in parallel
 
 const connectDatabase = async (): Promise<void> => {
   try {
