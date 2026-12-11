@@ -45,7 +45,7 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
       <div className="flex items-center gap-1.5 sm:gap-3">
 
         {/* Live clock */}
-        <time className="hidden xl:flex items-center gap-1.5 text-[12px] font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5">
+        <time className="hidden xl:flex items-center gap-1.5 text-[13px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5">
           <svg className="w-3.5 h-3.5 text-[rgb(97,118,101)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
