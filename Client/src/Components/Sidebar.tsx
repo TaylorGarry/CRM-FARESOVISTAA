@@ -86,7 +86,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 const navItemBase =
   'group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ' +
   'text-black hover:bg-gray-100';
-const navItemActive = 'bg-[rgb(97,118,101)] text-white hover:bg-[rgb(80,100,85)] hover:text-white';
+const navItemActive = 'bg-[rgb(97,118,101)] text-white hover:bg-[rgb(80,100,85)] hover:text-black';
 const handleLinkClick = () => {
   if (window.matchMedia('(max-width: 767px)').matches) onClose();
 };
