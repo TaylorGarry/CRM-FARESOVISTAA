@@ -69,6 +69,7 @@ export interface IBooking extends Document {
 
   // Booking Info tab extras
   booking_ip?: string;
+  cca_customer_ip_address?: string;
   booking_date?: Date | null;
   gk_pnr?: string;
   hk_pnr?: string;
@@ -179,6 +180,7 @@ const BookingSchema = new Schema<IBooking>(
     pincode: { type: String, trim: true, default: '' },
 
     booking_ip: { type: String, trim: true, default: '' },
+    cca_customer_ip_address: { type: String, trim: true, default: '', select: false },
     booking_date: { type: Date, default: null },
     gk_pnr: { type: String, trim: true, default: '' },
     hk_pnr: { type: String, trim: true, default: '' },
