@@ -33,8 +33,13 @@ export const formatAddedBy = async <T>(
   return rows.map(row => {
     const raw = String((row as any)[field] ?? '').trim();
     if (!raw) return row;
+    const loginFromLegacyDisplay = raw.match(/\(([^()]+)\)\s*$/)?.[1]?.trim();
+    if (loginFromLegacyDisplay) {
+      (row as any)[field] = loginFromLegacyDisplay;
+      return row;
+    }
     const user = byId.get(raw) || byLogin.get(raw.toLowerCase()) || byName.get(raw.toLowerCase());
-    if (user) (row as any)[field] = `${user.user_name} (${user.user_login})`;
+    if (user) (row as any)[field] = user.user_login;
     return row;
   });
 };

@@ -8,6 +8,8 @@ import {
   type BookingAssignmentRecord,
 } from '../../services/bookingApi';
 import { useBookingLock } from "./BookingLockContext";
+import { useAuth } from '../../hooks/useAuth';
+import { loadRolePermission } from '../../utils/permissions';
 
 /* Tabs */
 import UserSearchTab from "./tabs/UserSearchTab";
@@ -67,6 +69,16 @@ const displayLockHolder = (value?: string) => {
 const BookingDetail: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [canChangeFares, setCanChangeFares] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadRolePermission(user).then(permission => {
+      if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
+    }).catch(() => { if (active) setCanChangeFares(false); });
+    return () => { active = false; };
+  }, [user]);
 
   const { setLock, clearLock, refresh: refreshLock } = useBookingLock();
 
@@ -385,6 +397,7 @@ return (
         <BookingInfoTab
           booking={booking}
           readOnly={mode === 'readonly'}
+          canChangeFares={canChangeFares}
           onSaved={onBookingUpdated}
         />
       )}

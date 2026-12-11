@@ -36,12 +36,13 @@ const DateInput: React.FC<DateInputProps> = ({
         disabled={disabled}
         closeOnSelect
         slotProps={{
+          field: { readOnly: true },
           textField: {
             fullWidth: true,
             size: 'small',
             className: 'w-full',
             slotProps: {
-              htmlInput: { 'aria-label': 'Choose date' },
+              htmlInput: { 'aria-label': 'Choose date', readOnly: true },
             },
             sx: {
               '& .MuiOutlinedInput-root': {

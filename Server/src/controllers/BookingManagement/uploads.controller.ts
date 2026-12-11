@@ -71,10 +71,7 @@ export const uploadItineraryImage = async (
     const files = (req as any).files as
       | { buffer: Buffer; mimetype: string; originalname?: string }[]
       | undefined;
-    console.log('[UPLOAD] req.files is:', req.files);
-console.log('[UPLOAD] req.file  is:', (req as any).file);
-console.log('[UPLOAD] content-type:', req.headers['content-type']);
-console.log('[UPLOAD] body keys:', Object.keys(req.body || {}));
+    const uploader = (req as any).user || {};
     if (!files || files.length === 0) {
       return res.status(400).json({
         success: false,
@@ -110,6 +107,9 @@ console.log('[UPLOAD] body keys:', Object.keys(req.body || {}));
         public_id: u.public_id,
         width: u.width,
         height: u.height,
+        uploader_id: String(uploader.user_id ?? ''),
+        uploader_login: String(uploader.user_login ?? ''),
+        uploaded_at: new Date().toISOString(),
       })),
     });
   } catch (error: any) {

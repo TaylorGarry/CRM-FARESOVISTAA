@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingAssignmentRecord } from '../../services/bookingApi';
-import { BOOKING_STATUSES } from '../../constants/bookingConstants';
 
 const AssignmentsList: React.FC = () => {
   const navigate = useNavigate();
@@ -10,10 +9,6 @@ const AssignmentsList: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [handleTarget, setHandleTarget] = useState<BookingAssignmentRecord | null>(null);
-  const [handleStatus, setHandleStatus] = useState('');
-  const [handleRemarks, setHandleRemarks] = useState('');
-  const [saving, setSaving] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,38 +38,7 @@ const AssignmentsList: React.FC = () => {
 
   useEffect(() => { load(1); }, []);
 
-  const openHandle = (row: BookingAssignmentRecord) => {
-    setHandleTarget(row);
-    setHandleStatus(row.booking_status || 'New Booking');
-    setHandleRemarks(row.remarks || '');
-  };
-
-  const saveHandle = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!handleTarget) return;
-
-    try {
-      setSaving(true);
-      await bookingApi.handleAssignment(handleTarget._id, {
-        booking_status: handleStatus,
-        remarks: handleRemarks,
-        handled: true,
-      });
-      toast.success('Assignment updated');
-      setHandleTarget(null);
-      await load(page);
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || 'Failed to update assignment');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const pageCount = Math.max(1, Math.ceil(total / 10));
-
-  const inputCls =
-  'w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg bg-white text-gray-800 placeholder:text-gray-400 ' +
-  'focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] hover:border-gray-300 transition';
 
 /* small labeled field used in mobile cards */
 const Field: React.FC<{ label: string; value: React.ReactNode; mono?: boolean }> = ({
@@ -118,7 +82,7 @@ return (
       <table className="w-full min-w-[1050px] text-sm">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
-            {['PNR', 'Assign By', 'To Department', 'Done By', 'Booking Status', 'Remarks', 'Screenshot / Itinerary', 'Assign Date', 'Actions'].map((label) => (
+            {['PNR', 'Assign By', 'To Department', 'Claimed By', 'Booking Status', 'Remarks', 'Screenshot / Itinerary', 'Assign Date', 'Actions'].map((label) => (
               <th key={label} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wide text-black">{label}</th>
             ))}
           </tr>
@@ -148,7 +112,7 @@ return (
               <td className="px-4 py-3 font-mono font-medium text-black">{row.pnr || row.booking?.pnr || '-'}</td>
               <td className="px-4 py-3 text-black">{row.assign_by_name || row.assign_by_login || '-'}</td>
               <td className="px-4 py-3 text-black">{row.department || '-'}</td>
-              <td className="px-4 py-3 text-black">{row.done_by_name || row.done_by_login || 'N/A'}</td>
+              <td className="px-4 py-3 text-black">{row.assign_to_name || row.assign_to_login || 'Unclaimed'}</td>
               <td className="px-4 py-3 text-black">
                 {row.booking_status ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[rgb(97,118,101)]/10 border border-[rgb(97,118,101)]/20 text-black px-2 py-0.5 text-[11px] font-medium">
@@ -181,7 +145,6 @@ return (
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                   </button>
                   <button type="button" onClick={() => navigate(`/bookings/assign/${row.booking_id}`)} className="text-[rgb(97,118,101)] hover:text-[rgb(80,100,85)] text-xs font-medium" title="Assign">Assign</button>
-                  {!row.handled && <button type="button" onClick={() => openHandle(row)} className="text-emerald-600 hover:text-emerald-800 text-xs font-medium" title="Handle">Handle</button>}
                 </div>
               </td>
             </tr>
@@ -235,7 +198,7 @@ return (
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 p-3">
             <Field label="Assign By" value={row.assign_by_name || row.assign_by_login || '-'} />
             <Field label="To Department" value={row.department || '-'} />
-            <Field label="Done By" value={row.done_by_name || row.done_by_login || 'N/A'} />
+            <Field label="Claimed By" value={row.assign_to_name || row.assign_to_login || 'Unclaimed'} />
             <Field label="Assign Date" value={row.assign_date ? new Date(row.assign_date).toLocaleString() : '-'} />
             <div className="col-span-2">
               <Field label="Remarks" value={row.remarks || '-'} />
@@ -282,15 +245,6 @@ return (
             >
               Assign
             </button>
-            {!row.handled && (
-              <button
-                type="button"
-                onClick={() => openHandle(row)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] font-medium rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
-              >
-                Handle
-              </button>
-            )}
           </div>
         </div>
       ))}
@@ -333,95 +287,6 @@ return (
         </div>
       </div>
     )}
-
-    {/* ---------- Handle modal ---------- */}
-    {handleTarget && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4">
-        <form
-          onSubmit={saveHandle}
-          className="w-full max-w-lg rounded-lg bg-white border border-gray-200 shadow-xl overflow-hidden"
-        >
-          {/* Modal header */}
-          <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-gray-200">
-            <div>
-              <h2 className="text-base sm:text-lg font-semibold text-black leading-tight">Handle Assignment</h2>
-              <p className="text-[12px] text-black/60 mt-0.5">
-                PNR: <span className="font-mono font-medium text-black">{handleTarget.pnr}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setHandleTarget(null)}
-              className="inline-flex items-center justify-center w-7 h-7 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition shrink-0"
-              aria-label="Close"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Modal body */}
-          <div className="p-4 sm:p-5 space-y-4">
-            <label className="flex flex-col gap-1.5 text-[12px] sm:text-[13px] font-medium text-black">
-              Booking Status
-              <select
-                value={handleStatus}
-                onChange={(event) => setHandleStatus(event.target.value)}
-                className={inputCls}
-              >
-                {BOOKING_STATUSES.map((status) => (
-                  <option key={status} value={status}>{status}</option>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1.5 text-[12px] sm:text-[13px] font-medium text-black">
-              Remark
-              <textarea
-                value={handleRemarks}
-                onChange={(event) => setHandleRemarks(event.target.value)}
-                rows={4}
-                className={`${inputCls} resize-y`}
-              />
-            </label>
-          </div>
-
-          {/* Modal footer */}
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 px-4 sm:px-5 py-3 border-t border-gray-200 bg-gray-50">
-            <button
-              type="button"
-              onClick={() => setHandleTarget(null)}
-              className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-black border border-gray-200 rounded-lg bg-white hover:bg-gray-50 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white
-                         bg-[rgb(97,118,101)] rounded-lg
-                         hover:bg-[rgb(80,100,85)] active:scale-[0.98] transition
-                         disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {saving ? (
-                <>
-                  <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  Saving...
-                </>
-              ) : (
-                'Mark Handled'
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    )}
-
     {/* ---------- Image preview ---------- */}
     {previewImage && (
       <div

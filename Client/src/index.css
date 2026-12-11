@@ -1,9 +1,11 @@
 @import "tailwindcss";
-
-:root { font-family: "Times New Roman", Times, serif; color: #18345f; background: #f7f8fc; font-synthesis: none; }
-*, *::before, *::after { font-family: "Times New Roman", Times, serif !important; }
+:root { font-family: 'Times New Roman'; color: #000; background: #f7f8fc; font-synthesis: none; }
+*, *::before, *::after { font-family: 'Times New Roman' !important; color: #000 !important; }
+/* Use white text on solid olive surfaces despite the global black text rule. */
+[class~="bg-[rgb(97,118,101)]"], [class~="bg-[rgb(97,118,101)]"] *,
+[style*="background-color: rgb(97, 118, 101)"], [style*="background-color: rgb(97, 118, 101)"] * { color: #fff !important; }
 html, body, #root { min-height: 100%; }
-body { margin: 0; background: #f7f8fc; color: #18345f; font-size: 14px; }
+body { margin: 0; background: #f7f8fc; color: #000; font-size: 14px; }
 button, input, select, textarea { font: inherit; }
 button, a { cursor: pointer; transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
 button:disabled { cursor: not-allowed; }
@@ -15,9 +17,9 @@ input:focus, select:focus, textarea:focus { border-color: #3478d4; outline: 0; b
 .sidebar-label { color: #8c98aa; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .app-nav-item { display: flex; min-height: 40px; align-items: center; gap: 11px; border-radius: 7px; padding: 0 11px; color: #60708a; font-size: 13px; font-weight: 500; text-align: left; }
 .app-nav-item:hover, .app-nav-item.is-open { background: #f5f7fc; color: #18345f; }
-.app-nav-item.active { background: #eef1ff; color: #3478d4; font-weight: 600; }
+.app-nav-item.active { background: #eef1ff; color: #000; font-weight: 600; }
 .app-subnav { display: block; border-radius: 5px; padding: 8px 10px; color: #60708a; font-size: 12px; font-weight: 500; }
-.app-subnav:hover { background: #f5f7fc; color: #3478d4; }
+.app-subnav:hover { background: #f5f7fc; color: #000; }
 .app-subnav.active { background: #e8e8ff; color: #18345f; font-weight: 600; }
 .icon-button { display: grid; height: 34px; width: 34px; place-items: center; border-radius: 6px; color: #60708a; }
 .icon-button:hover { background: #f5f7fc; color: #18345f; }
@@ -44,6 +46,19 @@ input:focus, select:focus, textarea:focus { border-color: #3478d4; outline: 0; b
 .app-main tbody tr:hover { background: #fafbfe; }
 .app-main .rounded-xl, .app-main .rounded-2xl { border-radius: 9px; }
 .app-main .shadow-xl, .app-main .shadow-2xl { box-shadow: 0 12px 30px rgb(24 52 95 / 10%); }
+/* Render muted and gray text in black throughout the application. */
+[class*="text-gray-"], [class*="text-slate-"], [class*="text-zinc-"], [class*="text-neutral-"], [class*="text-stone-"] { color: #000 !important; }
+[class*="text-[#8c96a2]"], [class*="text-[#65707b]"], [class*="text-[#66717d]"], [class*="text-[#172b4d]"] { color: #000 !important; }
+.sidebar-label, .app-nav-item, .app-subnav, .icon-button, .app-main th { color: #000; }
 @media (max-width: 1023px) { .app-sidebar { transform: translateX(-100%); width: 236px !important; } .app-sidebar.sidebar-open { transform: translateX(0); box-shadow: 8px 0 24px rgb(24 52 95 / 10%); } .app-sidebar + .app-main { margin-left: 0 !important; } }
 @media (max-width: 640px) { .app-main { padding-left: 16px; padding-right: 16px; } }
+@media print {
+  @page { size: letter; margin: 0.5in; }
+  body * { visibility: hidden !important; }
+  #cca-print-area, #cca-print-area * { visibility: visible !important; color: #000 !important; box-shadow: none !important; }
+  #cca-print-area { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  #cca-print-area .cca-no-print { display: none !important; }
+  #cca-print-area input, #cca-print-area textarea { border-color: transparent !important; background: transparent !important; padding-left: 0 !important; }
+  #cca-print-area section { break-inside: avoid; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

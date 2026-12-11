@@ -4,6 +4,7 @@ import BookingHistoryModel from "../../models/Bookings/bookingHistory.model"
 import AssignmentHistoryModel from "../../models/Bookings/assignmentHistory.model"
 import CcaModel from '../../models/Bookings/cca.model';
 import { Role } from '../../models/Auth/Role.model';
+import { RolePermission } from '../../models/Auth/RolePermission.model';
 import { User } from '../../models/Auth/User.model';
 import { verifyToken } from '../../services/token.service';
 import { formatAddedBy } from '../../services/addByDisplay.service';
@@ -114,6 +115,7 @@ const writeBookingHistory = async (opts: {
   isSystem: boolean;
 }) => {
   try {
+    const role = await getRoleForUser(opts.user.user_role);
     await BookingHistoryModel.create({
       booking_id: String(opts.bookingId),
       pnr: opts.pnr,
@@ -122,6 +124,7 @@ const writeBookingHistory = async (opts: {
       update_by: String(opts.user.user_id),
       update_by_login: opts.user.user_login,
       update_by_name: opts.user.user_name,
+      department: role?.department_role || role?.role_name || '',
       is_system: opts.isSystem,
     });
   } catch (err) {
@@ -132,6 +135,77 @@ const writeBookingHistory = async (opts: {
 const getUserDisplayName = (user: AuthUser) =>
   user.user_name && user.user_name !== 'unknown' ? user.user_name : user.user_login;
 
+const getRoleForUser = async (userRole?: string) => {
+  const roleValue = String(userRole || '').trim();
+  if (!roleValue) return null;
+  const numericRoleId = Number(roleValue);
+  return Role.findOne({
+    $or: [
+      ...(Number.isInteger(numericRoleId) ? [{ role_id: numericRoleId }] : []),
+      { role_name: roleValue },
+    ],
+  }).select('role_id role_name department_role').lean();
+};
+
+type BookingFeaturePermission = 'downloadBookings' | 'changeBookingFares' | 'viewBookingContacts' | 'viewBookingWorkLog';
+
+const hasBookingFeaturePermission = async (req: Request, permissionName: BookingFeaturePermission): Promise<boolean> => {
+  const roleId = String(getUser(req).user_role || '').trim();
+  if (!roleId) return false;
+  const permission = await RolePermission.findOne({
+    roleper_roleid: roleId,
+    roleper_status: 'Enabled',
+    delete_status: 'False',
+  }).select(permissionName).lean();
+  return Boolean((permission as any)?.[permissionName]);
+};
+
+const FARE_FIELDS = [
+  'total_amount', 'ticket_cost', 'airline_fee', 'mco', 'quoted_fare', 'issuance_fee',
+  'net_mco', 'arc', 'merchant_charge_percentage', 'charged_on', 'currency',
+] as const;
+const NUMERIC_FARE_FIELDS = new Set<string>([
+  'total_amount', 'ticket_cost', 'airline_fee', 'mco', 'quoted_fare', 'issuance_fee',
+  'net_mco', 'merchant_charge_percentage',
+]);
+
+const hasFareChanges = (updates: Record<string, any>, current: Record<string, any>) => FARE_FIELDS.some(field => {
+  if (updates[field] === undefined) return false;
+  if (NUMERIC_FARE_FIELDS.has(field)) return (Number(updates[field]) || 0) !== (Number(current[field]) || 0);
+  return String(updates[field] ?? '') !== String(current[field] ?? '');
+});
+
+const bookingForViewer = async (req: Request, value: any) => {
+  const booking = typeof value?.toObject === 'function' ? value.toObject() : { ...value };
+  if (!(await hasBookingFeaturePermission(req, 'viewBookingContacts'))) {
+    return withoutBookingContacts(booking);
+  }
+  return booking;
+};
+
+const withoutBookingContacts = (booking: Record<string, any>) => ({
+  ...booking,
+  email: maskEmail(booking.email),
+  billing_phone: maskPhone(booking.billing_phone),
+  alternate_phone: maskPhone(booking.alternate_phone),
+});
+
+const maskPhone = (value: unknown) => {
+  const phone = String(value || '');
+  const digitCount = (phone.match(/\d/g) || []).length;
+  let digitIndex = 0;
+  return phone.replace(/\d/g, digit => digitIndex++ < digitCount - 2 ? '*' : digit);
+};
+
+const maskEmail = (value: unknown) => {
+  const email = String(value || '');
+  const at = email.indexOf('@');
+  if (at < 0) return email ? '*'.repeat(email.length) : '';
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  return `${local ? `${local[0]}${'*'.repeat(Math.max(1, local.length - 1))}` : '*'}@${domain}`;
+};
+
 const enrichAssignmentNames = async (rows: any[]) => {
   const userIds = Array.from(new Set(
     rows
@@ -139,16 +213,31 @@ const enrichAssignmentNames = async (rows: any[]) => {
       .filter(value => /^\d+$/.test(value))
   )).map(Number);
   const users = userIds.length
-    ? await User.find({ user_id: { $in: userIds } }).select('user_id user_login user_name').lean()
+    ? await User.find({ user_id: { $in: userIds } }).select('user_id user_login user_name user_role').lean()
     : [];
   const usersById = new Map(users.map(user => [String(user.user_id), user]));
+  const userRoleValues = Array.from(new Set(users.map(user => String(user.user_role || '').trim()).filter(Boolean)));
+  const numericRoleIds = userRoleValues.filter(value => /^\d+$/.test(value)).map(Number);
+  const roles = userRoleValues.length
+    ? await Role.find({
+        $or: [
+          ...(numericRoleIds.length ? [{ role_id: { $in: numericRoleIds } }] : []),
+          { role_name: { $in: userRoleValues } },
+        ],
+      }).select('role_id role_name department_role').lean()
+    : [];
+  const rolesById = new Map(roles.map(role => [String(role.role_id), role]));
+  const rolesByName = new Map(roles.map(role => [role.role_name.toLowerCase(), role]));
 
   return rows.map(row => {
     const assigner = usersById.get(String(row.assign_by || ''));
+    const assignerRoleValue = String(assigner?.user_role || '').trim();
+    const assignerRole = rolesById.get(assignerRoleValue) || rolesByName.get(assignerRoleValue.toLowerCase());
     return {
       ...row,
-      assign_by_name: row.assign_by_name || row.assign_by_login || assigner?.user_name || assigner?.user_login || row.assign_by || '',
-      assign_to_name: row.assign_to_name || row.assign_to_login || row.assign_to || '',
+      assign_by_name: row.assign_by_login || assigner?.user_login || row.assign_by_name || row.assign_by || '',
+      assign_by_department: assignerRole?.role_name || '',
+      assign_to_name: row.assign_to_login || row.assign_to_name || row.assign_to || '',
     };
   });
 };
@@ -201,15 +290,16 @@ const buildBookingPayload = (body: any) => {
     airline_fee: Number(body.airline_fee) || 0,
     mco: Number(body.mco) || 0,
     currency: (body.currency === 'CAD' ? 'CAD' : 'USD') as 'USD' | 'CAD',
+    payment_entry_option: body.payment_entry_option === 'CUSTOMER_FILL' ? 'CUSTOMER_FILL' : 'SELF_FILL',
 
-    card_number: String(body.card_number || '').trim(),
-    cvv: String(body.cvv || '').trim(),
-    card_holder_name: String(body.card_holder_name || '').trim(),
-    card_type: String(body.card_type || '').trim(),
-    card_expiry_month: String(body.card_expiry_month || '').trim(),
-    card_expiry_year: String(body.card_expiry_year || '').trim(),
+    card_number: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.card_number || '').trim(),
+    cvv: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.cvv || '').trim(),
+    card_holder_name: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.card_holder_name || '').trim(),
+    card_type: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.card_type || '').trim(),
+    card_expiry_month: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.card_expiry_month || '').trim(),
+    card_expiry_year: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.card_expiry_year || '').trim(),
 
-    billing_address: String(body.billing_address || '').trim(),
+    billing_address: body.payment_entry_option === 'CUSTOMER_FILL' ? '' : String(body.billing_address || '').trim(),
 
     address: String(body.address || '').trim(),
     address1: String(body.address1 || '').trim(),
@@ -306,7 +396,8 @@ export const createBooking = async (
 
     const booking = await BookingModel.create({
       ...payload,
-      add_by: getUserDisplayName(user),
+      booking_creation_itinerary_html: payload.itinerary_html,
+      add_by: user.user_login,
       add_date: new Date(),
       update_by: null,
       update_date: null,
@@ -318,7 +409,7 @@ export const createBooking = async (
       locked_by_name: null,
       locked_at: null,
       lock_session_id: null,
-    });
+    } as any);
 
     await writeBookingHistory({
       bookingId: String(booking._id),
@@ -332,7 +423,7 @@ export const createBooking = async (
     return res.status(201).json({
       success: true,
       message: 'Booking created successfully',
-      data: booking,
+      data: await bookingForViewer(req, booking),
     });
   } catch (error: any) {
     console.error('Create booking error:', error);
@@ -340,6 +431,64 @@ export const createBooking = async (
       success: false,
       message: error?.message || 'Failed to create booking',
     });
+  }
+};
+
+export const downloadBookings = async (req: Request, res: Response): Promise<Response | void> => {
+  try {
+    if (!(await hasBookingFeaturePermission(req, 'downloadBookings'))) {
+      return res.status(403).json({ success: false, message: 'Booking download permission is required' });
+    }
+    const startValue = String(req.query.start || '');
+    const endValue = String(req.query.end || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startValue) || !/^\d{4}-\d{2}-\d{2}$/.test(endValue)) {
+      return res.status(400).json({ success: false, message: 'A valid start and end date are required' });
+    }
+    const start = new Date(`${startValue}T00:00:00.000Z`);
+    const end = new Date(`${endValue}T23:59:59.999Z`);
+    if (
+      !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start ||
+      start.toISOString().slice(0, 10) !== startValue || end.toISOString().slice(0, 10) !== endValue
+    ) {
+      return res.status(400).json({ success: false, message: 'The date range is invalid' });
+    }
+
+    const bookings = await BookingModel.find({
+      delete_status: false,
+      $or: [
+        { add_date: { $gte: start, $lte: end } },
+        { add_date: null, createdAt: { $gte: start, $lte: end } },
+      ],
+    }).sort({ add_date: 1, createdAt: 1 }).lean();
+
+    const canViewContacts = await hasBookingFeaturePermission(req, 'viewBookingContacts');
+    const excluded = new Set(['itinerary_html', 'booking_creation_itinerary_html', 'assignment_history', 'remarks_history', 'cvv', '__v']);
+    const columns = Array.from(new Set([
+      ...Object.keys(BookingModel.schema.paths),
+      ...bookings.flatMap(booking => Object.keys(booking)),
+    ]))
+      .filter(field => !excluded.has(field));
+    const csvCell = (value: unknown, field: string) => {
+      let text = value == null ? '' : Array.isArray(value) || typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value);
+      if (field === 'card_number' && text) text = `****${text.slice(-4)}`;
+      if (!canViewContacts && field === 'email') text = maskEmail(text);
+      if (!canViewContacts && ['billing_phone', 'alternate_phone'].includes(field)) text = maskPhone(text);
+      if (/^[=+@-]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      columns,
+      ...bookings.map(booking => columns.map(field => csvCell((booking as any)[field], field))),
+    ];
+    const csv = `\uFEFF${rows.map(row => row.map(value => typeof value === 'string' && value.startsWith('"') ? value : csvCell(value, '')).join(',')).join('\r\n')}`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="bookings-${startValue}-to-${endValue}.csv"`);
+    return res.status(200).send(csv);
+  } catch (error) {
+    console.error('Download bookings error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to download bookings' });
   }
 };
 
@@ -490,11 +639,14 @@ export const getBookings = async (
         ...(typeof record.toObject === 'function' ? record.toObject() : record),
         assign_by: assignment?.assign_by_name || 'N/A',
         assign_to: assignment?.assign_to_name || 'N/A',
+        assign_by_department: assignment?.assign_by_department || '',
         assign_department: assignment?.department || '',
         cca_status: ccaStatusByBooking.get(String(record._id)) || 'NOT SENT',
       };
     });
     const formattedData = await formatAddedBy(data);
+    const canViewContacts = await hasBookingFeaturePermission(req, 'viewBookingContacts');
+    const responseRows = canViewContacts ? formattedData : formattedData.map(withoutBookingContacts);
 
     return res.status(200).json({
       success: true,
@@ -502,7 +654,7 @@ export const getBookings = async (
       total,
       page,
       limit,
-      data: formattedData,
+      data: responseRows,
     });
   } catch (error) {
     console.error('Get bookings error:', error);
@@ -562,7 +714,7 @@ export const getBookingById = async (
 
     return res.status(200).json({
       success: true,
-      data: { ...bookingData, cca_status: cca?.status || 'NOT SENT' },
+      data: { ...(await bookingForViewer(req, bookingData)), cca_status: cca?.status || 'NOT SENT' },
     });
   } catch (error) {
     console.error('Get booking error:', error);
@@ -586,11 +738,20 @@ export const updateBooking = async (
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
+    if (!(await ensureAssignmentOwner(String(existing._id), req, res))) return res;
 
     // The edit form only sends fields it exposes. Build against the existing
     // record so fields maintained in other booking tabs are not reset to
     // empty/default values when they are omitted from this request.
     const payload = buildBookingPayload({ ...existing.toObject(), ...req.body });
+    if (hasFareChanges(req.body, existing.toObject()) && !(await hasBookingFeaturePermission(req, 'changeBookingFares'))) {
+      return res.status(403).json({ success: false, message: 'Your role does not have permission to change booking fares after creation' });
+    }
+    if (!(await hasBookingFeaturePermission(req, 'viewBookingContacts'))) {
+      payload.email = String(existing.email || '');
+      payload.billing_phone = String(existing.billing_phone || '');
+      payload.alternate_phone = String(existing.alternate_phone || '');
+    }
 
     Object.assign(existing, payload, {
       update_by: getUserDisplayName(user),
@@ -602,7 +763,7 @@ export const updateBooking = async (
     return res.status(200).json({
       success: true,
       message: 'Booking updated successfully',
-      data: existing,
+      data: await bookingForViewer(req, existing),
     });
   } catch (error: any) {
     console.error('Update booking error:', error);
@@ -635,6 +796,8 @@ export const updateBookingStatus = async (
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
 
+    if (!(await ensureAssignmentOwner(String(existing._id), req, res))) return res;
+
     existing.booking_status = String(booking_status).trim();
     existing.update_by = getUserDisplayName(user);
     existing.update_date = new Date();
@@ -652,7 +815,7 @@ export const updateBookingStatus = async (
     return res.status(200).json({
       success: true,
       message: 'Status updated successfully',
-      data: existing,
+      data: await bookingForViewer(req, existing),
     });
   } catch (error) {
     console.error('Update booking status error:', error);
@@ -677,6 +840,8 @@ export const deleteBooking = async (
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
 
+    if (!(await ensureAssignmentOwner(String(existing._id), req, res))) return res;
+
     existing.delete_status = true;
     existing.delete_by = String(user.user_id);
     existing.delete_date = new Date();
@@ -700,6 +865,50 @@ export const deleteBooking = async (
  *  - locked by same user     → refresh lock + return { locked: true, session_id }
  *  - locked by another user  → return { locked: false, locked_by, locked_by_name, locked_at }
  */
+const claimDepartmentAssignment = async (bookingId: string, user: AuthUser) => {
+  const latest = await AssignmentHistoryModel.findOne({ booking_id: bookingId })
+    .sort({ assign_date: -1, _id: -1 });
+  if (!latest) return { allowed: true as const };
+
+  const ownerId = String(latest.assign_to || '').trim();
+  const departmentName = String(latest.department || '').trim();
+  if (departmentName.toLowerCase() === 'agent') {
+    return ownerId === String(user.user_id)
+      ? { allowed: true as const }
+      : { allowed: false as const, ownerId, ownerLogin: latest.assign_to_login, ownerName: latest.assign_to_name };
+  }
+  const resolvedRole = await getRoleForUser(user.user_role);
+  const departmentValues = [resolvedRole?.role_name, resolvedRole?.department_role]
+    .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
+  if (!departmentValues.includes(departmentName.toLowerCase())) {
+    return { allowed: false as const, ownerId, ownerLogin: latest.assign_to_login, ownerName: latest.assign_to_name || 'a member of the assigned department' };
+  }
+  if (ownerId && ownerId !== String(user.user_id)) {
+    return { allowed: false as const, ownerId, ownerLogin: latest.assign_to_login, ownerName: latest.assign_to_name };
+  }
+  if (ownerId === String(user.user_id)) return { allowed: true as const };
+
+  const claimed = await AssignmentHistoryModel.findOneAndUpdate(
+    { _id: latest._id, $or: [{ assign_to: '' }, { assign_to: { $exists: false } }, { assign_to: null }] },
+    { $set: { assign_to: String(user.user_id), assign_to_login: user.user_login, assign_to_name: user.user_login } },
+    { new: true },
+  );
+  if (claimed) return { allowed: true as const };
+
+  const assigned = await AssignmentHistoryModel.findById(latest._id).lean();
+  const assignedId = String(assigned?.assign_to || '').trim();
+  return assignedId === String(user.user_id)
+    ? { allowed: true as const }
+    : { allowed: false as const, ownerId: assignedId, ownerLogin: assigned?.assign_to_login, ownerName: assigned?.assign_to_name };
+};
+
+const ensureAssignmentOwner = async (bookingId: string, req: Request, res: Response) => {
+  const assignment = await AssignmentHistoryModel.findOne({ booking_id: bookingId }).sort({ assign_date: -1, _id: -1 }).lean();
+  if (!assignment || String(assignment.assign_to || '') === String(getUser(req).user_id)) return true;
+  res.status(403).json({ success: false, message: 'This booking is assigned to another department member. Reassign it before another person can work on it.' });
+  return false;
+};
+
 export const lockBooking = async (
   req: Request,
   res: Response
@@ -744,6 +953,18 @@ export const lockBooking = async (
         locked_by_login: booking.locked_by_login,
         locked_by_name: booking.locked_by_name,
         locked_at: booking.locked_at,
+      });
+    }
+
+    const claim = await claimDepartmentAssignment(String(booking._id), user);
+    if (!claim.allowed) {
+      return res.status(200).json({
+        success: true,
+        locked: false,
+        locked_by: claim.ownerId,
+        locked_by_login: claim.ownerLogin,
+        locked_by_name: claim.ownerName || claim.ownerLogin || 'another department member',
+        lock_reason: 'ASSIGNED_TO_DEPARTMENT_MEMBER',
       });
     }
 
@@ -845,6 +1066,8 @@ export const addRemark = async (
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
 
+    if (!(await ensureAssignmentOwner(String(booking._id), req, res))) return res;
+
     if (booking.locked_by && booking.locked_by !== userIdStr) {
       return res.status(403).json({
         success: false,
@@ -881,7 +1104,7 @@ export const addRemark = async (
     return res.status(200).json({
       success: true,
       message: 'Remark added and lock released',
-      data: booking,
+      data: await bookingForViewer(req, booking),
     });
   } catch (error) {
     console.error('Add remark error:', error);
@@ -959,6 +1182,108 @@ export const getBookingHistory = async (
   }
 };
 
+export const getBookingWorkLog = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    if (!(await hasBookingFeaturePermission(req, 'viewBookingWorkLog'))) {
+      return res.status(403).json({ success: false, message: 'Booking work-log permission is required' });
+    }
+    const user = getUser(req);
+    const ownRole = await getRoleForUser(user.user_role);
+    const ownDepartment = String(ownRole?.department_role || ownRole?.role_name || '').trim();
+    if (!ownDepartment) return res.status(403).json({ success: false, message: 'Your role has no department assigned' });
+
+    const [historyRows, assignmentRows] = await Promise.all([
+      BookingHistoryModel.find().sort({ created_at: -1 }).limit(5000).lean(),
+      AssignmentHistoryModel.find().sort({ assign_date: -1 }).limit(5000).lean(),
+    ]);
+    const actorIds = Array.from(new Set([
+      ...historyRows.map(row => String(row.update_by || '').trim()),
+      ...assignmentRows.flatMap(row => [String(row.assign_by || '').trim(), String(row.done_by || '').trim()]),
+    ].filter(value => /^\d+$/.test(value))));
+    const actors = actorIds.length
+      ? await User.find({ user_id: { $in: actorIds.map(Number) } }).select('user_id user_login user_name user_role').lean()
+      : [];
+    const actorsById = new Map(actors.map(actor => [String(actor.user_id), actor]));
+    const roleIds = Array.from(new Set(actors.map(actor => String(actor.user_role || '').trim()).filter(value => /^\d+$/.test(value)))).map(Number);
+    const roleNames = Array.from(new Set(actors.map(actor => String(actor.user_role || '').trim()).filter(value => value && !/^\d+$/.test(value))));
+    const roles = actors.length ? await Role.find({
+      $or: [
+        ...(roleIds.length ? [{ role_id: { $in: roleIds } }] : []),
+        ...(roleNames.length ? [{ role_name: { $in: roleNames } }] : []),
+      ],
+    }).select('role_id role_name department_role').lean() : [];
+    const rolesById = new Map(roles.map(role => [String(role.role_id), role]));
+    const rolesByName = new Map(roles.map(role => [role.role_name.toLowerCase(), role]));
+    const resolveActor = (id: string, login: string, name: string, savedDepartment = '') => {
+      const actor = actorsById.get(String(id || '')) || actors.find(candidate => candidate.user_login.toLowerCase() === String(login || id).toLowerCase());
+      const roleValue = String(actor?.user_role || '').trim();
+      const role = rolesById.get(roleValue) || rolesByName.get(roleValue.toLowerCase());
+      return {
+        userId: String(actor?.user_id ?? id ?? ''),
+        userLogin: String(actor?.user_login ?? login ?? ''),
+        department: savedDepartment || role?.department_role || role?.role_name || '',
+        person: name || actor?.user_name || login || actor?.user_login || id || 'Unknown',
+      };
+    };
+
+    const departmentKey = ownDepartment.toLowerCase();
+    const currentUserId = String(user.user_id);
+    const currentUserLogin = String(user.user_login || '').toLowerCase();
+    const isCurrentUser = (actor: { userId: string; userLogin: string }) =>
+      actor.userId === currentUserId || actor.userLogin.trim().toLowerCase() === currentUserLogin;
+    const entries: any[] = [];
+    for (const row of historyRows) {
+      const actor = resolveActor(row.update_by, row.update_by_login, row.update_by_name, row.department || '');
+      if (actor.department.trim().toLowerCase() !== departmentKey || !isCurrentUser(actor)) continue;
+      entries.push({
+        booking_id: row.booking_id,
+        pnr: row.pnr,
+        booking_status: row.booking_status,
+        activity: row.is_system ? 'Booking update' : 'Remark added',
+        department: actor.department,
+        person: actor.person,
+        details: row.remarks,
+        happened_at: row.created_at,
+      });
+    }
+    for (const row of assignmentRows) {
+      const assigner = resolveActor(row.assign_by, row.assign_by_login, row.assign_by_name);
+      if (assigner.department.trim().toLowerCase() === departmentKey && isCurrentUser(assigner)) {
+        entries.push({
+          booking_id: row.booking_id,
+          pnr: row.pnr,
+          booking_status: row.booking_status,
+          activity: 'Booking assigned',
+          department: assigner.department,
+          person: assigner.person,
+          details: `Assigned to ${row.assign_to_name || row.assign_to_login || '-'} (${row.department || 'no department'})${row.remarks ? ` — ${row.remarks}` : ''}`,
+          happened_at: row.assign_date,
+        });
+      }
+      if (row.done_by || row.done_by_login) {
+        const handler = resolveActor(String(row.done_by || ''), String(row.done_by_login || ''), String(row.done_by_name || ''));
+        if (handler.department.trim().toLowerCase() === departmentKey && isCurrentUser(handler)) {
+          entries.push({
+            booking_id: row.booking_id,
+            pnr: row.pnr,
+            booking_status: row.booking_status,
+            activity: 'Assignment handled',
+            department: handler.department,
+            person: handler.person,
+            details: row.remarks || 'Assignment marked as handled',
+            happened_at: row.handled_at || row.assign_date,
+          });
+        }
+      }
+    }
+    entries.sort((left, right) => new Date(right.happened_at || 0).getTime() - new Date(left.happened_at || 0).getTime());
+    return res.json({ success: true, department: ownDepartment, count: entries.length, data: entries });
+  } catch (error) {
+    console.error('Get booking work log error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to fetch booking work log' });
+  }
+};
+
 export const getBookingAssignments = async (
   req: Request,
   res: Response
@@ -971,7 +1296,7 @@ export const getBookingAssignments = async (
       _id: id,
       delete_status: false,
       ...(visibilityFilter || {}),
-    }).select('pnr itinerary_html');
+    }).select('pnr itinerary_html add_by');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -1021,7 +1346,7 @@ export const createBookingAssignment = async (
       _id: booking_id,
       delete_status: false,
       ...(visibilityFilter || {}),
-    }).select('pnr itinerary_html');
+    }).select('pnr itinerary_html add_by booking_creation_itinerary_html');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -1050,10 +1375,24 @@ export const createBookingAssignment = async (
     let assignee: any;
     if (departmentName.trim().toLowerCase() === 'agent') {
       const creator = String(booking.add_by || '').trim();
+      const escapedCreator = creator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const creatorConditions: Record<string, unknown>[] = [
+        { user_login: creator },
+        { user_name: creator },
+      ];
+      if (creator) {
+        creatorConditions.push({ user_login: { $regex: `^${escapedCreator}$`, $options: 'i' } });
+        creatorConditions.push({ user_name: { $regex: `^${escapedCreator}$`, $options: 'i' } });
+      }
+      if (/^\d+$/.test(creator)) creatorConditions.push({ user_id: Number(creator) });
+      const creatorUploaderId = String(booking.booking_creation_itinerary_html || '')
+        .match(/<img\b[^>]*data-uploader-id\s*=\s*(["'])(\d+)\1/i)?.[2];
+      if (creatorUploaderId) creatorConditions.push({ user_id: Number(creatorUploaderId) });
       assignee = await User.findOne({
-        $or: [{ user_id: Number(creator) }, { user_login: creator }, { user_name: creator }],
-        user_status: 'Enabled',
-        delete_status: 'False',
+        $and: [
+          { $or: creatorConditions },
+          { $or: [{ delete_status: 'False' }, { delete_status: { $exists: false } }, { delete_status: null }] },
+        ],
       }).select('user_id user_login user_name user_role').lean();
       if (!assignee) {
         return res.status(400).json({ success: false, message: 'Booking creator could not be found for Agent assignment' });
@@ -1061,29 +1400,29 @@ export const createBookingAssignment = async (
       if (requestedAssignee && requestedAssignee !== String(assignee.user_id)) {
         return res.status(400).json({ success: false, message: 'Agent assignments can only be assigned to the booking creator' });
       }
-    } else {
-      if (!requestedAssignee) {
-        return res.status(400).json({ success: false, message: 'Please select a person to assign this booking to' });
-      }
-      assignee = await User.findOne({ user_id: Number(requestedAssignee), user_status: 'Enabled', delete_status: 'False' })
-        .select('user_id user_login user_name user_role').lean();
-      if (!assignee) return res.status(400).json({ success: false, message: 'Invalid or inactive assignee' });
-      const assigneeRoleId = Number(assignee.user_role);
-      const assigneeRole = await Role.findOne({
-        $or: [{ role_id: assigneeRoleId }, { role_name: assignee.user_role }],
-        status: 'Enabled', delete_status: { $ne: 'True' },
-      }).select('role_name department_role').lean();
-      const assigneeDepartments = [assigneeRole?.role_name, assigneeRole?.department_role]
-        .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
-      if (!assigneeDepartments.includes(String(departmentName).trim().toLowerCase())) {
-        return res.status(400).json({ success: false, message: 'Selected person does not belong to the chosen department' });
-      }
     }
     const assignmentItineraryHtml = String(itinerary_html || booking.itinerary_html || '');
 
     // The assignment editor can add or update itinerary images. Keep the main
     // booking itinerary in sync so the image is also visible from Booking
     // Detail, which reads itinerary_html from the booking record.
+    const assignment = await AssignmentHistoryModel.create({
+      booking_id: String(booking._id),
+      pnr: booking.pnr,
+      assign_by: String(user.user_id),
+      assign_by_login: user.user_login,
+      assign_by_name: user.user_login,
+      department_id: String(departmentRole._id),
+      department: departmentName,
+      assign_to: assignee ? String(assignee.user_id) : '',
+      assign_to_login: assignee?.user_login || '',
+      assign_to_name: assignee?.user_login || '',
+      booking_status: status,
+      remarks: String(remarks).trim(),
+      handled: false,
+      itinerary_html: assignmentItineraryHtml,
+    });
+
     await BookingModel.updateOne(
       { _id: booking._id },
       {
@@ -1091,26 +1430,14 @@ export const createBookingAssignment = async (
           itinerary_html: assignmentItineraryHtml,
           update_by: getUserDisplayName(user),
           update_date: new Date(),
+          locked_by: '',
+          locked_by_login: '',
+          locked_by_name: '',
+          locked_at: null,
+          lock_session_id: '',
         },
       }
     );
-
-    const assignment = await AssignmentHistoryModel.create({
-      booking_id: String(booking._id),
-      pnr: booking.pnr,
-      assign_by: String(user.user_id),
-      assign_by_login: user.user_login,
-      assign_by_name: getUserDisplayName(user),
-      department_id: String(departmentRole._id),
-      department: departmentName,
-      assign_to: String(assignee.user_id),
-      assign_to_login: assignee.user_login,
-      assign_to_name: assignee.user_name,
-      booking_status: status,
-      remarks: String(remarks).trim(),
-      handled: false,
-      itinerary_html: assignmentItineraryHtml,
-    });
 
     return res.status(201).json({
       success: true,
@@ -1240,6 +1567,8 @@ const ensureLockHolder = async (
   const user = getUser(req);
   const userIdStr = String(user.user_id);
 
+  if (!(await ensureAssignmentOwner(String(booking._id), req, res))) return false;
+
   if (booking.locked_by && booking.locked_by !== userIdStr) {
     res.status(403).json({
       success: false,
@@ -1278,7 +1607,7 @@ export const updateSearchInfo = async (req: Request, res: Response): Promise<Res
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Search info updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Search info updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updateSearchInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update search info' });
@@ -1294,6 +1623,9 @@ export const updateBookingInfo = async (req: Request, res: Response): Promise<Re
     if (!(await ensureLockHolder(booking, req, res))) return res;
 
     const user = getUser(req);
+    if (hasFareChanges(req.body || {}, booking.toObject()) && !(await hasBookingFeaturePermission(req, 'changeBookingFares'))) {
+      return res.status(403).json({ success: false, message: 'Your role does not have permission to change booking fares after creation' });
+    }
 
     if (req.body.booking_status !== undefined) {
       booking.booking_status = String(req.body.booking_status).trim();
@@ -1334,7 +1666,7 @@ export const updateBookingInfo = async (req: Request, res: Response): Promise<Re
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Booking info updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Booking info updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updateBookingInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update booking info' });
@@ -1346,9 +1678,13 @@ export const updateTicketingInfo = async (req: Request, res: Response): Promise<
   try {
     const booking = await BookingModel.findOne({ _id: req.params.id, delete_status: false });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (!(await ensureLockHolder(booking, req, res))) return res;
 
     const body = req.body || {};
     const user = getUser(req);
+    if (hasFareChanges(body, booking.toObject()) && !(await hasBookingFeaturePermission(req, 'changeBookingFares'))) {
+      return res.status(403).json({ success: false, message: 'Your role does not have permission to change booking fares after creation' });
+    }
     if (body.booking_status !== undefined) booking.booking_status = String(body.booking_status).trim();
     if (body.doi_doc !== undefined) booking.doi_doc = String(body.doi_doc).trim();
     if (body.airline_name !== undefined) booking.airline_name = String(body.airline_name).trim();
@@ -1385,7 +1721,7 @@ export const updateTicketingInfo = async (req: Request, res: Response): Promise<
       user,
       isSystem: true,
     });
-    return res.status(200).json({ success: true, message: 'Ticketing details updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Ticketing details updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updateTicketingInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update ticketing details' });
@@ -1415,7 +1751,7 @@ export const updateItinerary = async (req: Request, res: Response): Promise<Resp
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Itinerary updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Itinerary updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updateItinerary error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update itinerary' });
@@ -1433,9 +1769,11 @@ export const updateContactInfo = async (req: Request, res: Response): Promise<Re
     const user = getUser(req);
 
     if (req.body.customer_name !== undefined) booking.customer_name = normalizeBookingPersonName(req.body.customer_name);
-    if (req.body.email !== undefined) booking.email = String(req.body.email).trim().toLowerCase();
-    if (req.body.billing_phone !== undefined) booking.billing_phone = String(req.body.billing_phone).trim();
-    if (req.body.alternate_phone !== undefined) booking.alternate_phone = String(req.body.alternate_phone).trim();
+    if (await hasBookingFeaturePermission(req, 'viewBookingContacts')) {
+      if (req.body.email !== undefined) booking.email = String(req.body.email).trim().toLowerCase();
+      if (req.body.billing_phone !== undefined) booking.billing_phone = String(req.body.billing_phone).trim();
+      if (req.body.alternate_phone !== undefined) booking.alternate_phone = String(req.body.alternate_phone).trim();
+    }
 
     if (req.body.address !== undefined) booking.address = String(req.body.address).trim();
     if (req.body.address1 !== undefined) booking.address1 = String(req.body.address1).trim();
@@ -1457,7 +1795,7 @@ export const updateContactInfo = async (req: Request, res: Response): Promise<Re
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Contact info updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Contact info updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updateContactInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update contact info' });
@@ -1507,7 +1845,7 @@ export const updatePaxInfo = async (req: Request, res: Response): Promise<Respon
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Passenger info updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Passenger info updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updatePaxInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update pax info' });
@@ -1523,6 +1861,11 @@ export const updatePaymentInfo = async (req: Request, res: Response): Promise<Re
     if (!(await ensureLockHolder(booking, req, res))) return res;
 
     const user = getUser(req);
+
+    const cardFields = ['card_number', 'cvv', 'card_holder_name', 'card_type', 'card_expiry_month', 'card_expiry_year'];
+    if (booking.payment_entry_option === 'CUSTOMER_FILL' && cardFields.some(field => String(req.body?.[field] || '').trim())) {
+      return res.status(403).json({ success: false, message: 'Payment details are to be entered by the customer for this booking' });
+    }
 
     if (req.body.card_number !== undefined) booking.card_number = String(req.body.card_number).trim();
     if (req.body.cvv !== undefined) booking.cvv = String(req.body.cvv).trim();
@@ -1544,7 +1887,7 @@ export const updatePaymentInfo = async (req: Request, res: Response): Promise<Re
       isSystem: true,
     });
 
-    return res.status(200).json({ success: true, message: 'Payment info updated', data: booking });
+    return res.status(200).json({ success: true, message: 'Payment info updated', data: await bookingForViewer(req, booking) });
   } catch (error) {
     console.error('updatePaymentInfo error:', error);
     return res.status(500).json({ success: false, message: 'Failed to update payment info' });

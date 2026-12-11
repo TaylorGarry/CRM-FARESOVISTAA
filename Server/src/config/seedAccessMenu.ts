@@ -143,6 +143,11 @@ const accessMenu: MenuItem[] = [
       sub_name: 'Assignments',
       sub_page: '/bookings/assignments',
     },
+    {
+      sub_id: 25,
+      sub_name: 'Booking Work Log',
+      sub_page: '/bookings/working-log',
+    },
   ],
 },
    {

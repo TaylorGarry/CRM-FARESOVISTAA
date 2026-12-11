@@ -4,6 +4,9 @@ import toast from 'react-hot-toast';
 import { bookingApi, type BookingRecord } from '../../services/bookingApi';
 import { assignBookingStatusApi, merchantApi } from '../../services/masterApi';
 import type { AssignBookingStatus, Merchant } from '../../types/master';
+import { useAuth } from '../../hooks/useAuth';
+import { loadRolePermission } from '../../utils/permissions';
+import DateTimeInput from '../../utils/DateTimeInput';
 
 interface TicketingFormState {
   doi_doc: string;
@@ -41,15 +44,18 @@ const Field: React.FC<{
   placeholder?: string;
   type?: string;
   readOnly?: boolean;
+  disabled?: boolean;
   options?: Array<{ value: string; label: string }>;
   step?: string;
-}> = ({ label, value, onChange, placeholder, type = 'text', readOnly = false, options, step }) => {
-  const className = `w-full h-10 px-3 text-sm border border-gray-200 rounded-md text-black placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] hover:border-gray-300 transition ${readOnly ? 'bg-gray-50 cursor-not-allowed' : 'bg-white'}`;
+}> = ({ label, value, onChange, placeholder, type = 'text', readOnly = false, disabled = false, options, step }) => {
+  const className = `w-full h-10 px-3 text-sm border border-gray-200 rounded-md text-black placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] hover:border-gray-300 transition ${readOnly || disabled ? 'bg-gray-50 cursor-not-allowed' : 'bg-white'}`;
   return (
     <label className="block min-w-0">
       <span className="block text-[12px] font-medium text-black mb-1">{label}</span>
-      {options ? (
-        <select className={className} value={value} disabled={readOnly} onChange={(event) => onChange?.(event.target.value)}>
+      {type === 'datetime-local' ? (
+        <DateTimeInput value={value} onChange={(nextValue) => onChange?.(nextValue)} disabled={readOnly || disabled} />
+      ) : options ? (
+        <select className={className} value={value} disabled={readOnly || disabled} onChange={(event) => onChange?.(event.target.value)}>
           <option value="">Select {label}</option>
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
@@ -59,6 +65,7 @@ const Field: React.FC<{
           type={type}
           value={value}
           readOnly={readOnly}
+          disabled={disabled}
           placeholder={placeholder}
           step={step}
           onChange={(event) => onChange?.(event.target.value)}
@@ -77,6 +84,16 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 
 const TicketingPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [canChangeFares, setCanChangeFares] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    loadRolePermission(user).then(permission => {
+      if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
+    }).catch(() => { if (active) setCanChangeFares(false); });
+    return () => { active = false; };
+  }, [user]);
   const navigate = useNavigate();
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [form, setForm] = useState<TicketingFormState | null>(null);
@@ -270,16 +287,16 @@ const TicketingPage: React.FC = () => {
 
       <Section title="Fare Information">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Field label="Ticket Amount" type="number" step="0.01" value={form.ticket_cost} onChange={set('ticket_cost')} />
-          <Field label="MCO" type="number" step="0.01" value={form.mco} onChange={set('mco')} />
+          <Field label="Ticket Amount" type="number" step="0.01" value={form.ticket_cost} onChange={set('ticket_cost')} disabled={!canChangeFares} />
+          <Field label="MCO" type="number" step="0.01" value={form.mco} onChange={set('mco')} disabled={!canChangeFares} />
           {readonlyField('Total Amount/Quoted', Number(amountQuoted).toFixed(2))}
-          <Field label="Charged on" value={form.charged_on} onChange={(value) => update('charged_on', value as TicketingFormState['charged_on'])} options={[
+          <Field label="Charged on" value={form.charged_on} onChange={(value) => update('charged_on', value as TicketingFormState['charged_on'])} disabled={!canChangeFares} options={[
             { value: 'Total Amount', label: 'Total Amount' },
             { value: 'Total Charged', label: 'Total Charged' },
           ]} />
           {readonlyField('ARC', calculatedArc.toFixed(2))}
           <Field label="No of Pax" type="number" step="1" value={paxCount} onChange={set('ticketing_pax_count')} />
-          <Field label="Issuance cost" type="number" step="0.01" value={form.issuance_fee} onChange={set('issuance_fee')} />
+          <Field label="Issuance cost" type="number" step="0.01" value={form.issuance_fee} onChange={set('issuance_fee')} disabled={!canChangeFares} />
           <Field label="Company Card" value={form.company_card} onChange={set('company_card')} placeholder="Enter company card" />
           {readonlyField('Net MCO', netMco.toFixed(2))}
           <Field label="Transaction ID" value={form.transaction_id} onChange={set('transaction_id')} placeholder="Enter transaction ID" />

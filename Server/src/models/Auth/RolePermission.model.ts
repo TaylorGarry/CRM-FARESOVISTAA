@@ -10,6 +10,11 @@ export interface IRolePermission extends Document {
   ticketVerPer?: boolean;
   dashboardPer: boolean;
   mcoReport: boolean;
+  downloadCcaReport: boolean;
+  downloadBookings: boolean;
+  changeBookingFares: boolean;
+  viewBookingContacts: boolean;
+  viewBookingWorkLog: boolean;
   delete_status: 'False' | 'True';
   add_by?: string;
   update_by?: string;
@@ -29,6 +34,11 @@ const RolePermissionSchema = new Schema<IRolePermission>({
   ticketVerPer: { type: Boolean, default: false },
   dashboardPer: { type: Boolean, default: false },
   mcoReport: { type: Boolean, default: false },
+  downloadCcaReport: { type: Boolean, default: false },
+  downloadBookings: { type: Boolean, default: false },
+  changeBookingFares: { type: Boolean, default: false },
+  viewBookingContacts: { type: Boolean, default: false },
+  viewBookingWorkLog: { type: Boolean, default: false },
   delete_status: { type: String, enum: ['False', 'True'], default: 'False' },
   add_by: { type: String, default: '' },
   update_by: { type: String, default: '' },

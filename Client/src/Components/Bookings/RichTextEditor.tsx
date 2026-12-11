@@ -80,7 +80,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
       if (res.data.success && res.data.images?.length) {
         for (const img of res.data.images) {
-          ed.chain().focus().setImage({ src: img.url }).run();
+          ed.chain().focus().setImage({ src: img.url, uploaderId: img.uploader_id, uploaderLogin: img.uploader_login, uploadedAt: img.uploaded_at } as any).run();
         }
 
         toast.success(
@@ -110,7 +110,16 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       Link.configure({ openOnClick: false, autolink: true }),
       TextStyle,
       Color,
-      Image.configure({
+      Image.extend({
+        addAttributes() {
+          return {
+            ...this.parent?.(),
+            uploaderId: { default: null, parseHTML: (element) => element.getAttribute('data-uploader-id'), renderHTML: (attributes) => attributes.uploaderId ? { 'data-uploader-id': attributes.uploaderId } : {} },
+            uploaderLogin: { default: null, parseHTML: (element) => element.getAttribute('data-uploader-login'), renderHTML: (attributes) => attributes.uploaderLogin ? { 'data-uploader-login': attributes.uploaderLogin } : {} },
+            uploadedAt: { default: null, parseHTML: (element) => element.getAttribute('data-uploaded-at'), renderHTML: (attributes) => attributes.uploadedAt ? { 'data-uploaded-at': attributes.uploadedAt } : {} },
+          };
+        },
+      }).configure({
         inline: false,
         allowBase64: false,
         HTMLAttributes: {
@@ -226,7 +235,8 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
     try {
       const res = await bookingApi.uploadItineraryImage([file]);
-      const imageUrl = res.data.images?.[0]?.url;
+      const uploadedImage = res.data.images?.[0];
+      const imageUrl = uploadedImage?.url;
       const selectedNode = editor.state.doc.nodeAt(selectedImagePos);
 
       if (!res.data.success || !imageUrl || selectedNode?.type.name !== 'image') {
@@ -238,7 +248,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
         .chain()
         .focus()
         .setNodeSelection(selectedImagePos)
-        .updateAttributes('image', { src: imageUrl })
+        .updateAttributes('image', { src: imageUrl, uploaderId: uploadedImage.uploader_id, uploaderLogin: uploadedImage.uploader_login, uploadedAt: uploadedImage.uploaded_at })
         .run();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Image replacement failed');

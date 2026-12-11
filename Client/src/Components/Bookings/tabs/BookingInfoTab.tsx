@@ -8,6 +8,7 @@ import { BOOKING_STATUSES, CURRENCIES } from '../../../constants/bookingConstant
 interface Props {
   booking: BookingRecord;
   readOnly: boolean;
+  canChangeFares?: boolean;
   onSaved: (updated: BookingRecord) => void;
 }
 
@@ -21,7 +22,7 @@ const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.
   </div>
 );
 
-const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
+const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = false, onSaved }) => {
   const [form, setForm] = useState({
     booking_status: booking.booking_status || 'New Booking',
     reason_of_sale: booking.reason_of_sale || '',
@@ -288,7 +289,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
               <select
                 value={form.currency}
                 onChange={(e) => update('currency', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
               >
                 {CURRENCIES.map((c) => (
@@ -304,7 +305,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.ticket_cost}
                 onChange={(e) => update('ticket_cost', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
               />
             </div>
@@ -316,7 +317,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.mco}
                 onChange={(e) => update('mco', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
               />
             </div>
@@ -328,7 +329,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.quoted_fare}
                 onChange={(e) => update('quoted_fare', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
               />
             </div>
@@ -340,7 +341,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.issuance_fee}
                 onChange={(e) => update('issuance_fee', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
               />
             </div>
@@ -351,7 +352,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 type="text"
                 value={form.arc}
                 onChange={(e) => update('arc', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
                 placeholder="arc"
               />
@@ -364,7 +365,7 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.net_mco}
                 onChange={(e) => update('net_mco', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canChangeFares}
                 className={inputCls}
                 placeholder="net_mco"
               />

@@ -80,7 +80,7 @@ const AssignmentHistoryTab: React.FC<Props> = ({ assignments }) => {
                 <tr className="bg-gray-50 text-left border-b border-gray-200">
                   <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Assign By</th>
                   <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">To Department</th>
-                  <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Assign To</th>
+                  <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Claimed By</th>
                   <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Booking Status</th>
                   <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Done By</th>
                   <th className="px-3 py-2.5 font-semibold text-[11px] uppercase tracking-wide text-gray-500">Remarks</th>
@@ -102,7 +102,7 @@ const AssignmentHistoryTab: React.FC<Props> = ({ assignments }) => {
                       {row.department || '-'}
                     </td>
                     <td className="px-3 py-2.5 text-gray-600 text-[13px]">
-                      {row.assign_to_name || row.assign_to_login || '-'}
+                      {row.assign_to_name || row.assign_to_login || 'Department queue (unclaimed)'}
                     </td>
                     <td className="px-3 py-2.5 text-[13px]">
                       {row.booking_status ? (
@@ -159,8 +159,8 @@ const AssignmentHistoryTab: React.FC<Props> = ({ assignments }) => {
                   />
                   <Field label="To Department" value={row.department || '-'} />
                   <Field
-                    label="Assign To"
-                    value={row.assign_to_name || row.assign_to_login || '-'}
+                    label="Claimed By"
+                    value={row.assign_to_name || row.assign_to_login || 'Department queue (unclaimed)'}
                   />
                   <Field
                     label="Done By"

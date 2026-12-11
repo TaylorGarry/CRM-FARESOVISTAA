@@ -7,6 +7,11 @@ export interface MenuPermission {
   roleper_submenu?: Array<string | number> | string;
   roleper_status?: string;
   dashboardPer?: boolean | number;
+  downloadCcaReport?: boolean;
+  downloadBookings?: boolean;
+  changeBookingFares?: boolean;
+  viewBookingContacts?: boolean;
+  viewBookingWorkLog?: boolean;
 }
 
 export const isAdminUser = (user: User | null) => Boolean(
@@ -52,17 +57,21 @@ export const hasRoutePermission = (allowedPaths: Set<string>, path: string) => {
 export const getFirstAllowedPath = (allowedPaths: Set<string>) =>
   Array.from(allowedPaths)[0] || '/dashboard';
 
+export const loadRolePermission = async (user: User | null): Promise<MenuPermission | null> => {
+  if (!user) return null;
+  const permissions = await apiService.listPermissions() as MenuPermission[];
+  return permissions.find(item =>
+    String(item.roleper_roleid) === String(user.user_role) && item.roleper_status === 'Enabled'
+  ) || null;
+};
+
 export const loadUserPermission = async (user: User | null) => {
   if (!user || isAdminUser(user)) return null;
 
-  const [permissions, submodules] = await Promise.all([
-    apiService.listPermissions() as Promise<MenuPermission[]>,
+  const [permission, submodules] = await Promise.all([
+    loadRolePermission(user),
     apiService.listSubmodules()
   ]);
-  const permission = permissions.find(item =>
-    String(item.roleper_roleid) === String(user.user_role) &&
-    item.roleper_status === 'Enabled'
-  );
 
   if (!permission) return null;
 

@@ -28,6 +28,7 @@ import { sendBookingEmail, listBookingEmails } from '../../controllers/BookingMa
 import {
   // existing
   createBooking,
+  downloadBookings,
   getBookings,
   getBookingById,
   updateBooking,
@@ -42,10 +43,10 @@ import {
 
   // history
   getBookingHistory,
+  getBookingWorkLog,
   getBookingAssignments,
   createBookingAssignment,
   listBookingAssignments,
-  handleBookingAssignment,
 
   // per-tab PATCH
   updateSearchInfo,
@@ -68,13 +69,14 @@ router.get('/my-lock', getMyLock);
 /* Assignment APIs are authenticated and append-only for new assignments. */
 router.post('/assignments', authMiddleware, createBookingAssignment);
 router.get('/assignments', authMiddleware, listBookingAssignments);
-router.patch('/assignments/:assignmentId/handle', authMiddleware, handleBookingAssignment);
+router.get('/working-log', authMiddleware, getBookingWorkLog);
 
 /* ------------------------------------------------------------------ */
 /* List + create                                                       */
 /* ------------------------------------------------------------------ */
 
 router.post('/', createBooking);
+router.get('/export', authMiddleware, downloadBookings);
 router.get('/', getBookings);
 router.post('/:id/emails', authMiddleware, sendBookingEmail);
 router.get('/:id/emails', authMiddleware, listBookingEmails);
