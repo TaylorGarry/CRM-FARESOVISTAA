@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '../../hooks/useAuth';
 
 
 const API_BASE: string = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -737,9 +736,6 @@ const DepartureCalendar: React.FC<{
   });
   const y = viewMonth.getFullYear();
   const m = viewMonth.getMonth();
-  const addCount = selected
-    ? addByDay.get(toKey(selected)) || 0
-    : bookings.filter((b) => b.created && sameMonth(b.created, viewMonth)).length;
   const cells: (Date | null)[] = [
     ...Array.from({ length: new Date(y, m, 1).getDay() }, () => null),
     ...Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => new Date(y, m, i + 1)),
@@ -846,8 +842,7 @@ const icon = (d: string) => (
 );
 
 const Dashboard: React.FC = () => {
-  const { user } = useAuth();
-  const { bookings, loading, error, truncated, refreshing, reload } = useDashboardBookings();
+  const { bookings, loading, error, truncated } = useDashboardBookings();
   const [selectedDate, setSelectedDate] = useState<Date | null>(() => new Date());
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
     const d = new Date();
