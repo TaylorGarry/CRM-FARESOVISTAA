@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -138,7 +139,7 @@ return (
                   </details>
                 ) : 'N/A'}
               </td>
-              <td className="px-4 py-3 text-black/60 whitespace-nowrap">{row.assign_date ? new Date(row.assign_date).toLocaleString() : '-'}</td>
+              <td className="px-4 py-3 text-black/60 whitespace-nowrap">{row.assign_date ? formatPacificDateTime(row.assign_date) : '-'}</td>
               <td className="px-4 py-3">
                 <div className="flex items-center gap-3">
                   <button type="button" onClick={() => navigate(`/bookings/view/${row.booking_id}`)} className="text-black/50 hover:text-black transition" title="View" aria-label="View">
@@ -199,7 +200,7 @@ return (
             <Field label="Assign By" value={row.assign_by_name || row.assign_by_login || '-'} />
             <Field label="To Department" value={row.department || '-'} />
             <Field label="Claimed By" value={row.assign_to_name || row.assign_to_login || 'Unclaimed'} />
-            <Field label="Assign Date" value={row.assign_date ? new Date(row.assign_date).toLocaleString() : '-'} />
+            <Field label="Assign Date" value={row.assign_date ? formatPacificDateTime(row.assign_date) : '-'} />
             <div className="col-span-2">
               <Field label="Remarks" value={row.remarks || '-'} />
             </div>

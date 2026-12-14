@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { breakTypeApi, type BreakTypeRecord } from '../../services/breakTypeApi';
+import { formatPacificDateTime } from '../../utils/pacificTime';
 
 const BreakType: React.FC = () => {
   /* ---------- form state ---------- */
@@ -132,11 +133,10 @@ const BreakType: React.FC = () => {
 
   const formatDate = (d?: string | null) => {
     if (!d) return '-';
-    const date = new Date(d);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
-      date.getHours()
-    )}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    return formatPacificDateTime(d, {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    });
   };
 
   const totalPages = Math.max(1, Math.ceil(total / limit));

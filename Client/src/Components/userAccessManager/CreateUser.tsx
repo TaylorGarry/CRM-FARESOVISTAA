@@ -1,3 +1,4 @@
+import { formatPacificDate, formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useState, useEffect } from 'react';
 import { apiService } from '../../services/api';
 import ActionModal from './ActionModal';
@@ -464,7 +465,7 @@ const CreateUser: React.FC = () => {
                       <td className="px-4 py-3 text-black">{user.user_login || '-'}</td>
                       <td className="px-4 py-3 text-black hidden sm:table-cell">{user.user_email || '-'}</td>
                       <td className="px-4 py-3 text-black whitespace-nowrap hidden md:table-cell">
-                        {user.delete_date ? new Date(user.delete_date).toLocaleDateString() : '-'}
+                        {user.delete_date ? formatPacificDate(user.delete_date) : '-'}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
@@ -537,7 +538,7 @@ const CreateUser: React.FC = () => {
                   { l: 'Name', v: viewDeletedUser.user_name || '-' },
                   { l: 'Username', v: viewDeletedUser.user_login || '-' },
                   { l: 'Deleted by', v: viewDeletedUser.delete_by || 'Unknown' },
-                  { l: 'Deleted on', v: viewDeletedUser.delete_date ? new Date(viewDeletedUser.delete_date).toLocaleString() : '-' },
+                  { l: 'Deleted on', v: viewDeletedUser.delete_date ? formatPacificDateTime(viewDeletedUser.delete_date) : '-' },
                 ].map(({ l, v }) => (
                   <div key={l} className="flex justify-between gap-4 rounded-lg bg-gray-50 border border-gray-100 p-3">
                     <dt className="text-[10px] uppercase tracking-wider font-medium text-black self-center">{l}</dt>
@@ -718,9 +719,7 @@ const CreateUser: React.FC = () => {
                       <td className="px-4 py-3 text-black text-xs hidden xl:table-cell">{user.user_email}</td>
                       <td className="px-4 py-3 text-black text-xs hidden xl:table-cell">{user.user_login}</td>
                       <td className="px-4 py-3 text-black text-xs hidden lg:table-cell whitespace-nowrap">
-                        {user.add_date ? new Date(user.add_date).toLocaleDateString('en-US', {
-                          year: 'numeric', month: 'short', day: 'numeric'
-                        }) : '-'}
+                        {user.add_date ? formatPacificDate(user.add_date, { year: 'numeric', month: 'short', day: 'numeric' }) : '-'}
                       </td>
                       <td className="px-4 py-3 text-black text-xs hidden lg:table-cell whitespace-nowrap">
                         {user.add_by || '-'}

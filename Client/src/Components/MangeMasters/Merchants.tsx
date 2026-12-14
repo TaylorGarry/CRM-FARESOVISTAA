@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { merchantApi } from '../../services/masterApi';
@@ -113,7 +114,7 @@ export const Merchants: React.FC = () => {
     { key: 'merchant_name', label: 'Merchant', render: (value: string) => <span className="font-semibold text-slate-800">{value}</span> },
     { key: 'charge_percentage', label: 'Charge Percentage', render: (value: number) => <span>{Number(value).toFixed(2).replace(/\.00$/, '')}%</span> },
     { key: 'add_by', label: 'Added By', render: (value: string) => <span>{value || '-'}</span> },
-    { key: 'add_date', label: 'Added At', render: (value: string) => <span>{value ? new Date(value).toLocaleString() : '-'}</span> },
+    { key: 'add_date', label: 'Added At', render: (value: string) => <span>{value ? formatPacificDateTime(value) : '-'}</span> },
     { key: 'merchant_status', label: 'Status', render: (value: string, record: Merchant) => <StatusBadge status={value as Merchant['merchant_status']} onToggle={() => toggleStatus(record)} showToggle /> },
   ];
 

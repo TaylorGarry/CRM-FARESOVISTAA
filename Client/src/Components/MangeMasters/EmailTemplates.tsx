@@ -1,3 +1,4 @@
+import { formatPacificDate } from '../../utils/pacificTime';
 import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { emailTemplateApi } from '../../services/masterApi';
@@ -326,7 +327,7 @@ const columns = [
     label: 'Add Date',
     render: (v: string) => (
       <span className="text-black whitespace-nowrap">
-        {v ? new Date(v).toLocaleDateString() : '-'}
+        {v ? formatPacificDate(v) : '-'}
       </span>
     ),
   },

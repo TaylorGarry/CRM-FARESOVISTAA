@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatPacificDate, getPacificDateKey, toPacificCalendarDate } from '../../utils/pacificTime';
 
 const API_BASE: string = import.meta.env.VITE_API_URL || 'https://orca-app-woafk.ondigitalocean.app/api';
 const getAuthToken = (): string => localStorage.getItem('auth_token') || '';
@@ -51,8 +52,7 @@ const parseDeparture = (value?: string): Date | null => {
 
 const parseDate = (value?: string): Date | null => {
   if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return toPacificCalendarDate(value);
 };
 
 const toKey = (d: Date) =>
@@ -61,7 +61,7 @@ const toKey = (d: Date) =>
 const sameDay = (a: Date, b: Date) => toKey(a) === toKey(b);
 
 const fmtDate = (d: Date | null) =>
-  d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+  d ? formatPacificDate(toKey(d), { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
 
 const statusColor = (status: string) => {
   const s = status.toLowerCase();
@@ -168,8 +168,8 @@ const DayPicker: React.FC<{ value: string; onChange: (v: string) => void }> = ({
     const [y, m, d] = v.split('-').map(Number);
     return new Date(y, m - 1, d);
   };
-  const selected = value ? parse(value) : new Date();
-  const today = new Date();
+  const selected = value ? parse(value) : toPacificCalendarDate(new Date())!;
+  const today = toPacificCalendarDate(new Date())!;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => new Date(selected.getFullYear(), selected.getMonth(), 1));
   const ref = useRef<HTMLDivElement>(null);
@@ -266,7 +266,7 @@ const DayPicker: React.FC<{ value: string; onChange: (v: string) => void }> = ({
           </div>
 
           <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-200 text-[12px]">
-            <button type="button" onClick={() => pick(new Date())} className="text-[rgb(97,118,101)] font-medium hover:underline">Today</button>
+            <button type="button" onClick={() => pick(toPacificCalendarDate(new Date())!)} className="text-[rgb(97,118,101)] font-medium hover:underline">Today</button>
             <button type="button" onClick={() => setOpen(false)} className="text-black/50 hover:underline">Close</button>
           </div>
         </div>
@@ -288,12 +288,12 @@ const MonthlyChart: React.FC<{ bookings: Booking[]; focusMonth: Date }> = ({ boo
         g.amt[b.created.getMonth()] += b.amount;
       }
     });
-    get(String(new Date().getFullYear()));
+    get(getPacificDateKey(new Date()).slice(0, 4));
     return map;
   }, [bookings]);
 
   const years = Object.keys(byYear).sort().reverse();
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(getPacificDateKey(new Date()).slice(0, 4));
   const [hover, setHover] = useState<number | null>(null);
 
   // When the Departure Schedule month changes, show that month's departures here
@@ -338,12 +338,12 @@ const MonthlyChart: React.FC<{ bookings: Booking[]; focusMonth: Date }> = ({ boo
   const depTotal = depValues.reduce((s, v) => s + v, 0);
   const addTotal = addValues.reduce((s, v) => s + v, 0);
   const yearAmount = amtValues.reduce((s, v) => s + v, 0);
-  const monthIdx = active !== null ? active : new Date().getMonth();
+  const monthIdx = active !== null ? active : Number(getPacificDateKey(new Date()).slice(5, 7)) - 1;
 
   // day card: pick any date with the browser calendar (default today)
-  const [dayStr, setDayStr] = useState(() => toKey(new Date()));
+  const [dayStr, setDayStr] = useState(() => getPacificDateKey(new Date()));
   const dayStats = useMemo(() => {
-    const picked = dayStr || toKey(new Date());
+    const picked = dayStr || getPacificDateKey(new Date());
     let amount = 0, count = 0;
     bookings.forEach((b) => {
       if (b.created && toKey(b.created) === picked) {
@@ -533,8 +533,8 @@ const RecentBookings: React.FC<{ bookings: Booking[]; date: Date | null; month: 
   const end = Math.min(start + rowsPerPage, filtered.length);
   const rows = filtered.slice(start, start + rowsPerPage);
   const dateLabel = date
-    ? date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-    : month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    ? formatPacificDate(toKey(date), { month: 'long', day: 'numeric', year: 'numeric' })
+    : formatPacificDate(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}-01`, { month: 'long', year: 'numeric' });
 
   const selectClass =
     'shrink-0 h-[38px] text-[13px] text-black/70 border border-gray-300 rounded-md px-3 bg-white outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600';
@@ -681,7 +681,7 @@ const DepartureCalendar: React.FC<{
   viewMonth: Date;
   setViewMonth: (d: Date) => void;
 }> = ({ bookings, selected, setSelected, viewMonth, setViewMonth }) => {
-  const today = useMemo(() => new Date(), []);
+  const today = useMemo(() => toPacificCalendarDate(new Date())!, []);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Booking[]>();
@@ -748,7 +748,7 @@ const DepartureCalendar: React.FC<{
         <button type="button" onClick={() => { setViewMonth(new Date(y, m - 1, 1)); setSelected(null); }} aria-label="Previous month"
           className="w-8 h-8 grid place-items-center rounded-md border border-gray-200 text-black/60 hover:bg-gray-50">‹</button>
         <span className="text-[13px] font-medium text-black px-3 py-1.5 rounded-md bg-gray-50 border border-gray-200">
-          {viewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          {formatPacificDate(`${y}-${String(m + 1).padStart(2, '0')}-01`, { month: 'long', year: 'numeric' })}
         </span>
         <button type="button" onClick={() => { setViewMonth(new Date(y, m + 1, 1)); setSelected(null); }} aria-label="Next month"
           className="w-8 h-8 grid place-items-center rounded-md border border-gray-200 text-black/60 hover:bg-gray-50">›</button>
@@ -798,8 +798,8 @@ const DepartureCalendar: React.FC<{
         </div>
         <p className="text-[12px] text-black/60 mt-0.5 mb-3">
           {selected
-            ? selected.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-            : `All of ${viewMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`}
+            ? formatPacificDate(toKey(selected), { month: 'long', day: 'numeric', year: 'numeric' })
+            : `All of ${formatPacificDate(`${y}-${String(m + 1).padStart(2, '0')}-01`, { month: 'long', year: 'numeric' })}`}
         </p>
         {list.length === 0 ? (
           <p className="text-[13px] text-black/50 py-2">No departures {selected ? 'on this day' : 'in this month'}.</p>
@@ -842,13 +842,13 @@ const icon = (d: string) => (
 
 const Dashboard: React.FC = () => {
   const { bookings, loading, error, truncated } = useDashboardBookings();
-  const [selectedDate, setSelectedDate] = useState<Date | null>(() => new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | null>(() => toPacificCalendarDate(new Date()));
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
-    const d = new Date();
+    const d = toPacificCalendarDate(new Date())!;
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
-  const now = new Date();
+  const now = toPacificCalendarDate(new Date())!;
   const thisMonth = bookings.filter(
     (b) => b.created && b.created.getFullYear() === now.getFullYear() && b.created.getMonth() === now.getMonth()
   ).length;

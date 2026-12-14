@@ -73,10 +73,6 @@ const AssignmentForm: React.FC = () => {
           (role) => String(role.role_id) === userRoleId
         );
 
-        console.log('Logged-in user:', user?.user_name);
-        console.log('User role ID:', userRoleId);
-        console.log('Matching role:', matchingRole);
-
         setBooking(bookingResponse.data.data);
         setDepartments(departmentOptions);
         // Use the same value as the dropdown option.

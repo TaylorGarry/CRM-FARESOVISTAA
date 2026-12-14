@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../../utils/pacificTime';
 import React from 'react';
 import type { BookingAssignmentRecord } from '../../../services/bookingApi';
 
@@ -122,7 +123,7 @@ const AssignmentHistoryTab: React.FC<Props> = ({ assignments }) => {
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-gray-500 text-[13px] whitespace-nowrap">
-                      {row.assign_date ? new Date(row.assign_date).toLocaleString() : '-'}
+                      {row.assign_date ? formatPacificDateTime(row.assign_date) : '-'}
                     </td>
                   </tr>
                 ))}
@@ -147,7 +148,7 @@ const AssignmentHistoryTab: React.FC<Props> = ({ assignments }) => {
                     <span className="text-[11px] text-gray-400 font-medium">No status</span>
                   )}
                   <span className="text-[11px] text-gray-500 whitespace-nowrap">
-                    {row.assign_date ? new Date(row.assign_date).toLocaleString() : '-'}
+                    {row.assign_date ? formatPacificDateTime(row.assign_date) : '-'}
                   </span>
                 </div>
 

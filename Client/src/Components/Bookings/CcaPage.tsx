@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -140,7 +141,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
       const changes = response.data.data;
       if (!changes.length) { toast('No CCA changes have been recorded yet.'); return; }
       const csvCell = (value: unknown) => { let text = String(value ?? ''); if (/^[=+@-]/.test(text)) text = `'${text}`; return `"${text.replace(/"/g, '""')}"`; };
-      const rows = [['Changed At', 'Field', 'Previous Value', 'New Value'], ...changes.map(change => [new Date(change.changed_at).toLocaleString(), change.label, change.old_value, change.new_value])];
+      const rows = [['Changed At', 'Field', 'Previous Value', 'New Value'], ...changes.map(change => [formatPacificDateTime(change.changed_at), change.label, change.old_value, change.new_value])];
       const csv = `\uFEFF${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}`;
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       const anchor = document.createElement('a'); anchor.href = url;

@@ -1,8 +1,5 @@
 import React from 'react';
-import dayjs, { type Dayjs } from 'dayjs';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker';
+import { fromPacificDateTimeInput, toPacificDateTimeInput } from './pacificTime';
 
 interface DateTimeInputProps {
   value: string;
@@ -11,23 +8,14 @@ interface DateTimeInputProps {
 }
 
 const DateTimeInput: React.FC<DateTimeInputProps> = ({ value, onChange, disabled = false }) => {
-  const parsed = value ? dayjs(value) : null;
-  const handleChange = (date: Dayjs | null) => {
-    onChange(date?.isValid() ? date.format('YYYY-MM-DDTHH:mm') : '');
-  };
-
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <DateTimePicker
-        value={parsed?.isValid() ? parsed : null}
-        onChange={handleChange}
-        disabled={disabled}
-        slotProps={{
-          field: { readOnly: true },
-          textField: { fullWidth: true, size: 'small', slotProps: { htmlInput: { readOnly: true } } },
-        }}
-      />
-    </LocalizationProvider>
+    <input
+      type="datetime-local"
+      value={toPacificDateTimeInput(value)}
+      onChange={(event) => onChange(fromPacificDateTimeInput(event.target.value))}
+      disabled={disabled}
+      className="w-full h-10 px-3 text-sm border border-gray-200 rounded-md text-black bg-white disabled:bg-gray-50 disabled:cursor-not-allowed"
+    />
   );
 };
 

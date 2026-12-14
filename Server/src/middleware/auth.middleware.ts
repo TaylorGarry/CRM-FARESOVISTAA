@@ -6,8 +6,6 @@ import { env } from '../config/env';
 export const authMiddleware = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const token = req.headers.authorization?.replace('Bearer ', '');
-    console.log('AUTH HIT:::::', req.method, req.path);
-    // PHP: if(isset($_SESSION['user_id']) && $_SESSION['user_id']!='')
     if (!token) {
       res.status(401).json({ 
         success: false, 

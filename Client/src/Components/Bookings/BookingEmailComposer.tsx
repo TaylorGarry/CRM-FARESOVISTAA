@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingEmailRecord, type BookingRecord } from '../../services/bookingApi';
@@ -108,7 +109,7 @@ const BookingEmailComposer: React.FC<BookingEmailComposerProps> = ({ booking, ca
       <div className="overflow-hidden rounded-lg border border-gray-200">
         <h3 className="bg-sky-900 px-4 py-2 text-sm font-semibold text-white">Total Send Email</h3>
         {loading ? <p className="p-4 text-sm text-gray-500">Loading…</p> : history.length === 0 ? <p className="p-4 text-sm text-gray-500">No emails sent for this booking.</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-600"><tr><th className="px-4 py-2">Subject</th><th className="px-4 py-2">To</th><th className="px-4 py-2">Template</th><th className="px-4 py-2">Add Date</th><th className="px-4 py-2">Add By</th><th className="px-4 py-2">Status</th></tr></thead><tbody>{history.map((email) => <tr key={email._id} className="border-t border-gray-100"><td className="px-4 py-2">{email.subject}</td><td className="px-4 py-2">{displayEmail(email.to)}</td><td className="px-4 py-2">{email.template_name}</td><td className="px-4 py-2">{new Date(email.sent_at).toLocaleString()}</td><td className="px-4 py-2">{email.sent_by || '—'}</td><td className="px-4 py-2 text-emerald-700">Sent</td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-600"><tr><th className="px-4 py-2">Subject</th><th className="px-4 py-2">To</th><th className="px-4 py-2">Template</th><th className="px-4 py-2">Add Date</th><th className="px-4 py-2">Add By</th><th className="px-4 py-2">Status</th></tr></thead><tbody>{history.map((email) => <tr key={email._id} className="border-t border-gray-100"><td className="px-4 py-2">{email.subject}</td><td className="px-4 py-2">{displayEmail(email.to)}</td><td className="px-4 py-2">{email.template_name}</td><td className="px-4 py-2">{formatPacificDateTime(email.sent_at)}</td><td className="px-4 py-2">{email.sent_by || '—'}</td><td className="px-4 py-2 text-emerald-700">Sent</td></tr>)}</tbody></table></div>
         )}
       </div>
     </section>
