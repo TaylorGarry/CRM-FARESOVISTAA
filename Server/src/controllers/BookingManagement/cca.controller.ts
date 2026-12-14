@@ -184,7 +184,7 @@ const maskCvv = (value: unknown) => {
   return length ? '*'.repeat(Math.min(4, Math.max(3, length))) : '';
 };
 
-const safeBooking = (booking: any, includeContactDetails = true, customerView = false) => ({
+const safeBooking = (booking: any, includeContactDetails = true, customerView = false, includeCardDetails = false) => ({
   _id: booking._id,
   pnr: booking.pnr,
   airline_pnr: booking.airline_pnr,
@@ -207,19 +207,20 @@ const safeBooking = (booking: any, includeContactDetails = true, customerView = 
   payment_entry_option: booking.payment_entry_option || 'SELF_FILL',
   card_number: customerView
     ? (booking.payment_entry_option === 'SELF_FILL' ? maskCardNumber(booking.card_number) : '')
-    : booking.card_number || '',
+    : includeCardDetails ? booking.card_number || '' : '',
   card_holder_name: customerView
     ? (booking.payment_entry_option === 'SELF_FILL' ? booking.card_holder_name || '' : '')
-    : booking.card_holder_name || '',
-  card_expiry_month: booking.card_expiry_month || '',
-  card_expiry_year: booking.card_expiry_year || '',
+    : includeCardDetails ? booking.card_holder_name || '' : '',
+  card_type: includeCardDetails ? booking.card_type || '' : '',
+  card_expiry_month: includeCardDetails ? booking.card_expiry_month || '' : '',
+  card_expiry_year: includeCardDetails ? booking.card_expiry_year || '' : '',
   cvv: customerView
     ? (booking.payment_entry_option === 'SELF_FILL' ? maskCvv(booking.cvv) : '')
-    : booking.cvv || '',
+    : includeCardDetails ? booking.cvv || '' : '',
 });
 
-const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false) => ({
-  booking: safeBooking(booking, includeContactDetails, customerView),
+const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false, includeCardDetails = false) => ({
+  booking: safeBooking(booking, includeContactDetails, customerView, includeCardDetails),
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
@@ -251,7 +252,7 @@ export const getCca = async (req: Request, res: Response) => {
     const canViewContacts = await RolePermission.findOne({
       roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
     }).select('viewBookingContacts').lean();
-    return res.json({ success: true, data: responseData(booking, cca, canDownload, canDownload, Boolean(canViewContacts?.viewBookingContacts)) });
+    return res.json({ success: true, data: responseData(booking, cca, canDownload, canDownload, Boolean(canViewContacts?.viewBookingContacts), false, isAdminRequest(req)) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -288,7 +289,7 @@ export const getCcaReport = async (req: Request, res: Response) => {
     const rolePermission = await RolePermission.findOne({
       roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
     }).select('viewBookingContacts').lean();
-    return res.json({ success: true, data: responseData(booking, cca, true, true, Boolean(rolePermission?.viewBookingContacts)) });
+    return res.json({ success: true, data: responseData(booking, cca, true, true, Boolean(rolePermission?.viewBookingContacts), false, isAdminRequest(req)) });
   } catch {
     return res.status(500).json({ success: false, message: 'Failed to load CCA report' });
   }
@@ -344,7 +345,7 @@ export const sendCca = async (req: Request, res: Response) => {
     const rolePermission = await RolePermission.findOne({
       roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
     }).select('viewBookingContacts').lean();
-    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, Boolean(rolePermission?.viewBookingContacts)) });
+    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, Boolean(rolePermission?.viewBookingContacts), false, isAdmin) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to send CCA' }); }
 };
 

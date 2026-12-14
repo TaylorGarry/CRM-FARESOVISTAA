@@ -37,6 +37,11 @@ const getUser = (req: Request): AuthUser => {
 
 const getUserId = (req: Request): string => String(getUser(req).user_id);
 
+const isAdminUser = (req: Request): boolean => {
+  const user = getUser(req);
+  return Boolean(user.isAdmin || user.user_role?.trim().toLowerCase() === 'admin');
+};
+
 const departureTimestamp = (value: unknown): number => {
   const raw = String(value ?? '').trim();
   const usDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw);
@@ -187,11 +192,22 @@ const hasFareChanges = (updates: Record<string, any>, current: Record<string, an
 
 const bookingForViewer = async (req: Request, value: any) => {
   const booking = typeof value?.toObject === 'function' ? value.toObject() : { ...value };
+  if (!isAdminUser(req)) return withoutBookingCardDetails(booking);
   if (!(await hasBookingFeaturePermission(req, 'viewBookingContacts'))) {
     return withoutBookingContacts(booking);
   }
   return booking;
 };
+
+const withoutBookingCardDetails = (booking: Record<string, any>) => ({
+  ...booking,
+  card_number: '',
+  cvv: '',
+  card_holder_name: '',
+  card_type: '',
+  card_expiry_month: '',
+  card_expiry_year: '',
+});
 
 const withoutBookingContacts = (booking: Record<string, any>) => ({
   ...booking,
@@ -489,7 +505,7 @@ export const downloadBookings = async (req: Request, res: Response): Promise<Res
       let text = value == null ? '' : Array.isArray(value) || typeof value === 'object'
         ? JSON.stringify(value)
         : String(value);
-      if (field === 'card_number' && text) text = `****${text.slice(-4)}`;
+      if (!isAdminUser(req) && ['card_number', 'cvv', 'card_holder_name', 'card_type', 'card_expiry_month', 'card_expiry_year'].includes(field)) text = '';
       if (!canViewContacts && field === 'email') text = maskEmail(text);
       if (!canViewContacts && ['billing_phone', 'alternate_phone'].includes(field)) text = maskPhone(text);
       if (/^[=+@-]/.test(text)) text = `'${text}`;
@@ -663,7 +679,10 @@ export const getBookings = async (
     });
     const formattedData = await formatAddedBy(data);
     const canViewContacts = await hasBookingFeaturePermission(req, 'viewBookingContacts');
-    const responseRows = canViewContacts ? formattedData : formattedData.map(withoutBookingContacts);
+    const responseRows = formattedData.map(row => {
+      const visibleRow = canViewContacts ? row : withoutBookingContacts(row);
+      return isAdminUser(req) ? visibleRow : withoutBookingCardDetails(visibleRow);
+    });
 
     return res.status(200).json({
       success: true,
@@ -920,6 +939,7 @@ const claimDepartmentAssignment = async (bookingId: string, user: AuthUser) => {
 };
 
 const ensureAssignmentOwner = async (bookingId: string, req: Request, res: Response) => {
+  if (isAdminUser(req)) return true;
   const assignment = await AssignmentHistoryModel.findOne({ booking_id: bookingId }).sort({ assign_date: -1, _id: -1 }).lean();
   if (!assignment || String(assignment.assign_to || '') === String(getUser(req).user_id)) return true;
   res.status(403).json({ success: false, message: 'This booking is assigned to another department member. Reassign it before another person can work on it.' });
@@ -1583,6 +1603,8 @@ const ensureLockHolder = async (
 ): Promise<boolean> => {
   const user = getUser(req);
   const userIdStr = String(user.user_id);
+
+  if (user.isAdmin || user.user_role?.trim().toLowerCase() === 'admin') return true;
 
   if (!(await ensureAssignmentOwner(String(booking._id), req, res))) return false;
 

@@ -9,7 +9,7 @@ import {
 } from '../../services/bookingApi';
 import { useBookingLock } from "./BookingLockContext";
 import { useAuth } from '../../hooks/useAuth';
-import { loadRolePermission } from '../../utils/permissions';
+import { isAdminUser, loadRolePermission } from '../../utils/permissions';
 
 /* Tabs */
 import UserSearchTab from "./tabs/UserSearchTab";
@@ -70,15 +70,20 @@ const BookingDetail: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const isAdmin = isAdminUser(user);
   const [canChangeFares, setCanChangeFares] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (isAdmin) {
+      setCanChangeFares(true);
+      return () => { active = false; };
+    }
     loadRolePermission(user).then(permission => {
       if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
     }).catch(() => { if (active) setCanChangeFares(false); });
     return () => { active = false; };
-  }, [user]);
+  }, [user, isAdmin]);
 
   const { setLock, clearLock, refresh: refreshLock } = useBookingLock();
 
@@ -120,6 +125,12 @@ const BookingDetail: React.FC = () => {
         const b = res.data.data;
         setBooking(b);
 
+        // Admins can edit without taking the agent's exclusive booking lock.
+        if (isAdminUser(user)) {
+          setMode('edit');
+          setLockedByName('');
+        } else {
+
         // 2. Try to acquire (or detect) the lock
         const lockRes = await bookingApi.lock(id);
         if (cancelled) return;
@@ -144,6 +155,7 @@ const BookingDetail: React.FC = () => {
         } else {
           // Fallback (shouldn't normally happen)
           setMode('readonly');
+        }
         }
 
         // 3. Load history + assignments
@@ -184,7 +196,7 @@ const BookingDetail: React.FC = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, user]);
 
   /* --------------------------------------------------------------- */
   /* If user holds the lock on this booking, default to Add Remarks  */
@@ -430,6 +442,7 @@ return (
         <PaymentInfoTab
           booking={booking}
           readOnly={mode === 'readonly'}
+          isAdmin={isAdmin}
           onSaved={onBookingUpdated}
         />
       )}
