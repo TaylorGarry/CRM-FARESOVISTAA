@@ -193,7 +193,7 @@ const maskCvv = (value: unknown) => {
   return length ? '*'.repeat(Math.min(4, Math.max(3, length))) : '';
 };
 
-const safeBooking = (booking: any, includeContactDetails = true, customerView = false, includeCardDetails = false) => ({
+const safeBooking = (booking: any, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerExpiry = false) => ({
   _id: booking._id,
   pnr: booking.pnr,
   airline_pnr: booking.airline_pnr,
@@ -221,15 +221,19 @@ const safeBooking = (booking: any, includeContactDetails = true, customerView = 
     ? (booking.payment_entry_option === 'SELF_FILL' ? booking.card_holder_name || '' : '')
     : includeCardDetails ? booking.card_holder_name || '' : '',
   card_type: includeCardDetails ? booking.card_type || '' : '',
-  card_expiry_month: includeCardDetails ? booking.card_expiry_month || '' : '',
-  card_expiry_year: includeCardDetails ? booking.card_expiry_year || '' : '',
+  card_expiry_month: includeCardDetails || (customerView && includeCustomerExpiry && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
+    ? booking.card_expiry_month || ''
+    : '',
+  card_expiry_year: includeCardDetails || (customerView && includeCustomerExpiry && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
+    ? booking.card_expiry_year || ''
+    : '',
   cvv: customerView
     ? (booking.payment_entry_option === 'SELF_FILL' ? maskCvv(booking.cvv) : '')
     : includeCardDetails ? booking.cvv || '' : '',
 });
 
-const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false, includeCardDetails = false) => ({
-  booking: safeBooking(booking, includeContactDetails, customerView, includeCardDetails),
+const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerExpiry = false) => ({
+  booking: safeBooking(booking, includeContactDetails, customerView, includeCardDetails, includeCustomerExpiry),
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
@@ -362,7 +366,11 @@ export const getPublicCca = async (req: Request, res: Response) => {
   try {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
-    return res.json({ success: true, data: responseData(result.booking, result.cca, false, false, true, true) });
+    const includeCustomerExpiry = result.cca.status !== 'DONE';
+    return res.json({
+      success: true,
+      data: responseData(result.booking, result.cca, false, false, true, true, false, includeCustomerExpiry),
+    });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
