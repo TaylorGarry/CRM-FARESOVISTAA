@@ -917,17 +917,22 @@ return (
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label className={labelCls}>Card Number</label>
-            <MaskedInput
-              className={inputCls}
-              value={form.card_number}
-              onChange={(v) => update('card_number', v)}
-              placeholder="Card Number"
-              digitsOnly
-              maxLength={19}
-              disabled={customerFillsPayment}
-            />
-          </div>
+  <label className={labelCls}>Card Number</label>
+  <MaskedInput
+    className={inputCls}
+    value={form.card_number}
+    onChange={(v) => {
+      // Strip everything except digits, cap at 16, then re-group in 4s
+      const digits = v.replace(/\D/g, '').slice(0, 16);
+      const grouped = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+      update('card_number', grouped);
+    }}
+    placeholder="1234 5678 9012 3456"
+    digitsOnly
+    maxLength={19}
+    disabled={customerFillsPayment}
+  />
+</div>
           <div>
             <label className={labelCls}>Card Holder Name</label>
             <input

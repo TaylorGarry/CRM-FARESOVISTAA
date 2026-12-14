@@ -9,6 +9,7 @@ import { EXPIRY_MONTHS, EXPIRY_YEARS } from '../../../constants/bookingConstants
 interface Props {
   booking: BookingRecord;
   readOnly: boolean;
+  isAdmin: boolean;
   onSaved: (updated: BookingRecord) => void;
 }
 
@@ -128,7 +129,7 @@ type FieldKey =
   | 'card_expiry_year'
   | 'card_expiry_month';
 
-const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
+const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, onSaved }) => {
   // Draft for the "new card" section
   const [draft, setDraft] = useState({
     card_number: '',
@@ -245,7 +246,8 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
 
         <div className="border-t border-dashed border-gray-200 mb-5" />
 
-        {/* ---------- CURRENT CARD ---------- */}
+        {/* ---------- CURRENT CARD: admin only ---------- */}
+        {isAdmin ? <>
         <SectionTitle
           title="Saved Card"
           icon={
@@ -338,6 +340,11 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
             </div>
           </div>
         </div>
+        </> : (
+          <div className="mb-8 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            Saved card details are visible to admins only.
+          </div>
+        )}
 
         {/* ---------- NEW CARD ---------- */}
         {!readOnly && (

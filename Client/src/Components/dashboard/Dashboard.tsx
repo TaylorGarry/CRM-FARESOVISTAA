@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-
-const API_BASE: string = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE: string = import.meta.env.VITE_API_URL || 'https://orca-app-woafk.ondigitalocean.app/api';
 const getAuthToken = (): string => localStorage.getItem('auth_token') || '';
 
 const PAGE_SIZE = 200;     
@@ -371,7 +370,7 @@ const MonthlyChart: React.FC<{ bookings: Booking[]; focusMonth: Date }> = ({ boo
     <div className="space-y-4">
       {/* ---------- Total amount (by Creating Date) ---------- */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="relative z-30 rounded-lg bg-white border border-gray-200">
+         <div className="rounded-lg bg-white border border-gray-200 overflow-hidden ">
           <div className="h-0.5 w-full rounded-t-lg bg-[rgb(97,118,101)]" />
           <div className="p-5">
             <p className="text-[13px] font-medium text-black/70">Total Amount: Day</p>
