@@ -16,6 +16,8 @@ export interface IRolePermission extends Document {
   changeBookingFares: boolean;
   viewBookingContacts: boolean;
   viewBookingWorkLog: boolean;
+  requestCardOtp: boolean;
+  showAllBookings: boolean;
   delete_status: 'False' | 'True';
   add_by?: string;
   update_by?: string;
@@ -41,6 +43,8 @@ const RolePermissionSchema = new Schema<IRolePermission>({
   changeBookingFares: { type: Boolean, default: false },
   viewBookingContacts: { type: Boolean, default: false },
   viewBookingWorkLog: { type: Boolean, default: false },
+  requestCardOtp: { type: Boolean, default: false },
+  showAllBookings: { type: Boolean, default: false },
   delete_status: { type: String, enum: ['False', 'True'], default: 'False' },
   add_by: { type: String, default: '' },
   update_by: { type: String, default: '' },

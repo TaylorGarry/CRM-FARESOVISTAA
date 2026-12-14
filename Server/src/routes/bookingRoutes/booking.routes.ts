@@ -24,6 +24,7 @@
 
 import { Router } from 'express';
 import { authMiddleware } from '../../middleware/auth.middleware';
+import { listCardAccessOptions, listCardAccessRequests, listMyCardAccessRequests, listRequestableCardRecords, requestCardAccess, revokeCardAccess, verifyCardAccessOtp } from '../../controllers/BookingManagement/cardAccess.controller';
 import { sendBookingEmail, listBookingEmails } from '../../controllers/BookingManagement/bookingEmail.controller';
 import {
   // existing
@@ -59,6 +60,14 @@ import {
 } from '../../controllers/BookingManagement/bookings.controller';
 
 const router = Router();
+
+router.get('/card-access/options', authMiddleware, listCardAccessOptions);
+router.get('/card-access/records', authMiddleware, listRequestableCardRecords);
+router.get('/card-access/mine', authMiddleware, listMyCardAccessRequests);
+router.get('/card-access/requests', authMiddleware, listCardAccessRequests);
+router.post('/card-access/requests', authMiddleware, requestCardAccess);
+router.patch('/card-access/requests/:id/revoke', authMiddleware, revokeCardAccess);
+router.post('/card-access/requests/:id/verify', authMiddleware, verifyCardAccessOtp);
 
 /* ------------------------------------------------------------------ */
 /* Lock — must come BEFORE /:id to avoid matching "/my-lock" as :id    */

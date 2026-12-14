@@ -8,7 +8,7 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void; // used to close on mobile after clicking a link
 }
-interface MenuItem { title: string; icon: React.ReactNode; path?: string; subItems?: { title: string; path: string; featurePermission?: 'viewBookingWorkLog' }[]; }
+interface MenuItem { title: string; icon: React.ReactNode; path?: string; subItems?: { title: string; path: string; featurePermission?: 'viewBookingWorkLog' | 'requestCardOtp'; adminOnly?: boolean }[]; }
 
 const icon = (path: string) => (
   <svg className="size-[18px] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -20,7 +20,8 @@ const menuItems: MenuItem[] = [
   { title: 'Dashboard', path: '/dashboard', icon: icon('M3 12l2-2 7-7 7 7m-2-2v10a1 1 0 01-1 1h-3v-5H11v5H8a1 1 0 01-1-1V10') },
   { title: 'User Access Manager', icon: icon('M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m7-8a4 4 0 100-8 4 4 0 000 8zm7-5a4 4 0 010 8m4 5v-2a4 4 0 00-3-3.87'), subItems: [{ title: 'Create User', path: '/users/create' }, { title: 'Create Role', path: '/users/roles' }, { title: 'Role & Permission', path: '/users/permissions' }] },
   { title: 'Manage Master', icon: icon('M4 7h16M4 12h16M4 17h16'), subItems: [{ title: 'Type of Booking', path: '/master/booking-types' }, { title: 'Currency Specification', path: '/master/currencies' }, { title: 'Charging Bifurcation', path: '/master/sources' }, { title: 'Card Type', path: '/master/card-types' }, { title: 'Email Template', path: '/master/email-templates' }, { title: 'Manage Sale Types', path: '/master/sale-types' }, { title: 'Assign Booking Status', path: '/master/assign-booking-status' }, { title: 'Merchants', path: '/master/merchants' }] },
-  { title: 'Booking Management', icon: icon('M6 3v4m12-4v4M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1-1V6a1 1 0 011-1z'), subItems: [{ title: 'All Bookings', path: '/bookings/all' }, { title: 'Upcoming Travels', path: '/bookings/upcoming-travels' }, { title: 'Add Booking', path: '/bookings/new' }, { title: 'Assignments', path: '/bookings/assignments' }, { title: 'Pending Holds', path: '/bookings/holds' }, { title: 'Booking Work Log', path: '/bookings/working-log', featurePermission: 'viewBookingWorkLog' }] },
+  { title: 'Booking Management', icon: icon('M4 7a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 100 4v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3a2 2 0 100-4V7zM9 5v14'), subItems: [{ title: 'All Bookings', path: '/bookings/all' }, { title: 'Upcoming Travels', path: '/bookings/upcoming-travels' }, { title: 'Add Booking', path: '/bookings/new' }, { title: 'Assignments', path: '/bookings/assignments' }, { title: 'Pending Holds', path: '/bookings/holds' }, { title: 'Booking Work Log', path: '/bookings/working-log', featurePermission: 'viewBookingWorkLog' }] },
+  { title: 'Card Access', icon: icon('M12 11V7a4 4 0 118 0v4m-9 0h10a2 2 0 012 2v7H7v-7a2 2 0 012-2zm4 4v2'), subItems: [{ title: 'Raise Request', path: '/card-access/raise', featurePermission: 'requestCardOtp' }, { title: 'Log of Request OTP', path: '/admin/card-access-log', adminOnly: true }] },
   { title: 'IP Restrictions', icon: icon('M12 2l8 3v6c0 5-3.5 9.5-8 11-4.5-1.5-8-6-8-11V5l8-3zm-3 10l2 2 4-4'), subItems: [{ title: 'IP Restriction', path: '/users/ip-restriction' }] },
   { title: 'Break Tracker', icon: icon('M3 9a2 2 0 012-2h3l1-2h6l1 2h3a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9zm9 2a3 3 0 100 6 3 3 0 000-6z'), subItems: [{ title: 'Activity Type', path: '/break-tracker/activity-type' }, { title: 'Break Tracker', path: '/break-tracker/tracker' }] },
   { title: 'Attendance System', icon: icon('M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'), subItems: [{ title: 'Attendance Logs', path: '/attendance/logs' }, { title: 'Summary', path: '/attendance/summary' }] },
@@ -64,7 +65,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         menuItems.flatMap(item => {
           if (item.title === 'Dashboard' && !permissions.dashboardAllowed) return [];
           if (!item.subItems) return [item];
-          const subItems = item.subItems.filter(sub => sub.featurePermission
+          const subItems = item.subItems.filter(sub => sub.adminOnly ? false : sub.featurePermission
             ? Boolean(permissions.permission[sub.featurePermission])
             : permissions.allowedPaths.has(normalizePath(sub.path)) || hasRoutePermission(permissions.allowedPaths, sub.path));
           return subItems.length ? [{ ...item, subItems }] : [];

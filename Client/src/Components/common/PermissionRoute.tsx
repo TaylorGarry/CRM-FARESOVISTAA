@@ -18,10 +18,14 @@ const PermissionRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   useEffect(() => {
     let active = true;
     const checkPermission = async () => {
-      if (location.pathname === '/bookings/working-log') {
+      if (location.pathname === '/card-access/raise' && isAdminUser(user)) {
+        if (active) setAllowed(true);
+        return;
+      }
+      if (location.pathname === '/bookings/working-log' || location.pathname === '/card-access/raise') {
         try {
           const rolePermission = await loadRolePermission(user);
-          if (active) setAllowed(Boolean(rolePermission?.viewBookingWorkLog));
+          if (active) setAllowed(location.pathname === '/bookings/working-log' ? Boolean(rolePermission?.viewBookingWorkLog) : Boolean(rolePermission?.requestCardOtp));
         } catch {
           if (active) setAllowed(false);
         }

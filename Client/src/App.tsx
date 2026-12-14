@@ -39,6 +39,7 @@ import CcaPage from './Components/Bookings/CcaPage.tsx';
 import CustomerPaymentPage from './Components/Bookings/CustomerPaymentPage.tsx';
 import { AssignBookingStatusPage } from './Components/MangeMasters/AssignBookingStatus.tsx';
 import BreakType from './Components/Break/BreakType.tsx';
+import { RaiseCardRequestPage, CardAccessLogPage, SupervisorOtpPage } from './Components/Bookings/CardAccessPages.tsx';
 
 const AutofillGuard: React.FC = () => {
   const { pathname } = useLocation();
@@ -139,6 +140,9 @@ const App: React.FC = () => {
                         <Route path="/bookings/ticketing/:id" element={<PermissionRoute><TicketingPage /></PermissionRoute>} />
                         <Route path="/bookings/assignments" element={<PermissionRoute><AssignmentsList /></PermissionRoute>} />
                         <Route path="/bookings/working-log" element={<PermissionRoute><BookingWorkLogPage /></PermissionRoute>} />
+                        <Route path="/card-access/raise" element={<PermissionRoute><RaiseCardRequestPage /></PermissionRoute>} />
+                        <Route path="/admin/card-access-log" element={<AdminRoute><CardAccessLogPage /></AdminRoute>} />
+                        <Route path="/card-access/verify" element={<SupervisorOtpPage />} />
                         <Route path="/bookings/:id/cca" element={<PermissionRoute><CcaPage /></PermissionRoute>} />
 
                         <Route path="/break-tracker/activity-type" element={<BreakType />} />

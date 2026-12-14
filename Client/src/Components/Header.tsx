@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.ts';
 import { isAdminUser } from '../utils/permissions';
 import { formatPacificDateTime } from '../utils/pacificTime';
+import { apiService } from '../services/api';
 
 interface HeaderProps {
   isSidebarOpen: boolean;
@@ -14,11 +15,46 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [now, setNow] = useState(new Date());
+  const [pendingCardRequests, setPendingCardRequests] = useState(0);
+  const [adminCardRequests, setAdminCardRequests] = useState<any[]>([]);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const seenPendingRequestIds = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        if (isAdminUser(user)) {
+          const response = await apiService.get('/bookings/card-access/requests');
+          const pending = response.data.data.filter((r: any) => r.status === 'Pending');
+          const currentIds = new Set<string>(pending.map((r: any) => String(r._id)));
+          const previousIds = seenPendingRequestIds.current;
+          if (!previousIds || pending.some((r: any) => !previousIds.has(String(r._id)))) {
+            if (pending.length) setNotificationOpen(true);
+          }
+          seenPendingRequestIds.current = currentIds;
+          setAdminCardRequests(pending);
+          setPendingCardRequests(pending.length);
+        } else {
+          const [supervisorResponse, targetResponse] = await Promise.all([
+            apiService.get('/bookings/card-access/mine', { params: { scope: 'supervisor' } }),
+            apiService.get('/bookings/card-access/mine', { params: { scope: 'target' } }),
+          ]);
+          const pending = supervisorResponse.data.data.filter((r: any) => r.status === 'Pending').length;
+          const active = targetResponse.data.data.filter((r: any) => r.status === 'Approved' && r.access_expires_at && new Date(r.access_expires_at).getTime() > Date.now()).length;
+          setPendingCardRequests(pending + active);
+        }
+      }
+      catch { setPendingCardRequests(0); }
+    };
+    load();
+    const timer = window.setInterval(load, 10000);
+    return () => window.clearInterval(timer);
+  }, [user]);
 
   const name = user?.user_name || (user?.isAdmin ? 'Admin' : user?.user_login || 'User');
 
@@ -60,19 +96,24 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
         </time>
 
         {/* Notifications */}
-        <button
-          className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600
-                     hover:bg-gray-100 hover:text-gray-900 active:scale-95 transition"
-          aria-label="Notifications"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
-              d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1" />
-          </svg>
-          <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[rgb(97,118,101)] text-[9px] font-semibold text-white ring-2 ring-white">
-            8
-          </span>
-        </button>
+        <div className="relative">
+          {isAdminUser(user) ? (
+            <button onClick={() => setNotificationOpen(open => !open)} className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 active:scale-95 transition" aria-label="Notifications">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1" /></svg>
+              {pendingCardRequests > 0 && <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[rgb(97,118,101)] text-[9px] font-semibold text-white ring-2 ring-white">{pendingCardRequests}</span>}
+            </button>
+          ) : (
+            <Link to="/card-access/verify" className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 active:scale-95 transition" aria-label="Notifications">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0v1a3 3 0 01-6 0v-1" /></svg>
+              {pendingCardRequests > 0 && <span className="absolute -top-0.5 -right-0.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[rgb(97,118,101)] text-[9px] font-semibold text-white ring-2 ring-white">{pendingCardRequests}</span>}
+            </Link>
+          )}
+          {isAdminUser(user) && notificationOpen && <div className="absolute right-0 top-11 z-[70] w-[min(92vw,380px)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b bg-gray-50 px-4 py-3"><div><p className="text-sm font-semibold text-gray-900">Card access requests</p><p className="text-xs text-gray-500">New requests appear automatically</p></div><button onClick={() => setNotificationOpen(false)} aria-label="Close notifications" className="rounded p-1 text-gray-500 hover:bg-gray-200">×</button></div>
+            <div className="max-h-80 overflow-y-auto">{adminCardRequests.slice(0, 8).map(request => <div key={request._id} className="border-b px-4 py-3 text-sm"><div className="flex justify-between gap-2"><strong className="text-gray-900">PNR {request.pnr}</strong><span className="font-mono font-bold tracking-wider text-teal-800">OTP {request.otp || '—'}</span></div><p className="mt-1 text-xs text-gray-600">For {request.target_user_name} · {request.department}</p><p className="text-xs text-gray-500">Requested by {request.supervisor_name}</p></div>)}{!adminCardRequests.length && <p className="p-4 text-sm text-gray-500">No pending card access requests.</p>}</div>
+            <Link to="/admin/card-access-log" onClick={() => setNotificationOpen(false)} className="block px-4 py-3 text-sm font-semibold text-teal-800 hover:bg-teal-50">Open request log</Link>
+          </div>}
+        </div>
 
         {/* User menu */}
         <div className="relative">
