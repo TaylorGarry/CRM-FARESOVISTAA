@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingWorkLogEntry } from '../../services/bookingApi';
@@ -48,7 +49,7 @@ const BookingWorkLogPage: React.FC = () => {
                 <tr><td colSpan={6} className="px-4 py-12 text-center text-black/60">No booking activity found for your department.</td></tr>
               ) : entries.map((entry, index) => (
                 <tr key={`${entry.booking_id}-${entry.happened_at}-${index}`} className="align-top hover:bg-gray-50">
-                  <td className="whitespace-nowrap px-4 py-3 text-black">{entry.happened_at ? new Date(entry.happened_at).toLocaleString() : '-'}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-black">{entry.happened_at ? formatPacificDateTime(entry.happened_at) : '-'}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-medium text-black">{entry.pnr || '-'}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-black">{entry.activity}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-black">{entry.department || '-'}</td>

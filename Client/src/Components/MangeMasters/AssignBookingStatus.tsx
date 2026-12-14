@@ -1,3 +1,4 @@
+import { formatPacificDate } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { assignBookingStatusApi, getRolesForAssignBooking } from '../../services/masterApi';
@@ -196,7 +197,7 @@ const columns = [
     label: 'Add Date',
     render: (v: string) => (
       <span className="text-black whitespace-nowrap">
-        {v ? new Date(v).toLocaleDateString() : '-'}
+        {v ? formatPacificDate(v) : '-'}
       </span>
     ),
   },

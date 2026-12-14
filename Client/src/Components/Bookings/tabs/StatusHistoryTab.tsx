@@ -1,3 +1,4 @@
+import { formatPacificDateTime } from '../../../utils/pacificTime';
 import React from 'react';
 import type { BookingHistoryRecord } from '../../../services/bookingApi';
 
@@ -104,7 +105,7 @@ const StatusHistoryTab: React.FC<Props> = ({ history }) => {
                         {row.update_by_name || row.update_by_login || '-'}
                       </td>
                       <td className="px-3 py-2.5 text-gray-500 text-[13px] whitespace-nowrap">
-                        {row.created_at ? new Date(row.created_at).toLocaleString() : '-'}
+                        {row.created_at ? formatPacificDateTime(row.created_at) : '-'}
                       </td>
                     </tr>
                   ))}
@@ -135,7 +136,7 @@ const StatusHistoryTab: React.FC<Props> = ({ history }) => {
                       <span className="text-[11px] text-gray-400 font-medium">No status</span>
                     )}
                     <span className="text-[11px] text-gray-500 whitespace-nowrap">
-                      {row.created_at ? new Date(row.created_at).toLocaleString() : '-'}
+                      {row.created_at ? formatPacificDateTime(row.created_at) : '-'}
                     </span>
                   </div>
 

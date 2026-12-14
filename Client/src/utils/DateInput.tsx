@@ -4,6 +4,7 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { getPacificDateKey } from './pacificTime';
 
 dayjs.extend(customParseFormat);
 
@@ -31,6 +32,7 @@ const DateInput: React.FC<DateInputProps> = ({
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <DatePicker
         value={parsedValue?.isValid() ? parsedValue : null}
+        referenceDate={dayjs(getPacificDateKey(new Date())).hour(12)}
         onChange={handleChange}
         format={DATE_FORMAT}
         disabled={disabled}

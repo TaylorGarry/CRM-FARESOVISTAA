@@ -1,3 +1,4 @@
+import { formatPacificDate } from '../../utils/pacificTime';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -390,7 +391,7 @@ function UserTable({
                   <td className="px-4 py-4">{user.user_email}</td>
                   <td className="px-4 py-4">{user.user_login}</td>
                   <td className="px-4 py-4">
-                    {user.created_at ? new Date(user.created_at).toLocaleDateString() : '-'}
+                    {user.created_at ? formatPacificDate(user.created_at) : '-'}
                   </td>
                   <td className="px-4 py-4">{user.add_by || '-'}</td>
                   <td className="px-4 py-4">
@@ -560,7 +561,7 @@ function RolePage() {
                     <td className="px-5 py-4 font-semibold">{role.role_name}</td>
                     <td className="px-5 py-4">{role.department_role}</td>
                     <td className="px-5 py-4">
-                      {role.created_at ? new Date(role.created_at).toLocaleDateString() : '-'}
+                      {role.created_at ? formatPacificDate(role.created_at) : '-'}
                     </td>
                     <td className="px-5 py-4">{role.add_by || '-'}</td>
                     <td className="px-5 py-4">

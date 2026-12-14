@@ -1,3 +1,4 @@
+import { formatPacificDate } from '../../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingRecord } from '../../../services/bookingApi';
@@ -148,9 +149,9 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
           </p>
           <p className="text-[13px] font-medium text-gray-800">
             {booking.booking_date
-              ? new Date(booking.booking_date).toLocaleDateString()
+              ? formatPacificDate(booking.booking_date)
               : booking.add_date
-                ? new Date(booking.add_date).toLocaleDateString()
+                ? formatPacificDate(booking.add_date)
                 : '-'}
           </p>
         </div>

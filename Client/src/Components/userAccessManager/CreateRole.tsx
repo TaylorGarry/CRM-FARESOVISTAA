@@ -1,3 +1,4 @@
+import { formatPacificDate, formatPacificDateTime } from '../../utils/pacificTime';
 import React, { useState, useEffect } from 'react';
 import ActionModal from './ActionModal';
 import { apiService } from '../../services/api';
@@ -292,7 +293,7 @@ const CreateRole: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-black whitespace-nowrap">
-                        {role.delete_date ? new Date(role.delete_date).toLocaleDateString() : '-'}
+                        {role.delete_date ? formatPacificDate(role.delete_date) : '-'}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-2">
@@ -383,7 +384,7 @@ const CreateRole: React.FC = () => {
                 <div className="flex justify-between gap-4 rounded-lg bg-gray-50 border border-gray-100 p-3">
                   <dt className="text-[10px] uppercase tracking-wider font-medium text-black self-center">Deleted on</dt>
                   <dd className="text-right font-semibold text-black break-words">
-                    {viewDeletedRole.delete_date ? new Date(viewDeletedRole.delete_date).toLocaleString() : '-'}
+                    {viewDeletedRole.delete_date ? formatPacificDateTime(viewDeletedRole.delete_date) : '-'}
                   </dd>
                 </div>
               </dl>
@@ -536,11 +537,7 @@ const CreateRole: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-black hidden lg:table-cell whitespace-nowrap">
-                        {role.add_date ? new Date(role.add_date).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        }) : '-'}
+                        {role.add_date ? formatPacificDate(role.add_date, { year: 'numeric', month: 'short', day: 'numeric' }) : '-'}
                       </td>
                       <td className="px-4 py-3 text-xs text-black hidden lg:table-cell">
                         {role.add_by === '0' ? 'Admin' : role.add_by || '-'}

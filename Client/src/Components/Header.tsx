@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.ts';
 import { isAdminUser } from '../utils/permissions';
+import { formatPacificDateTime } from '../utils/pacificTime';
 
 interface HeaderProps {
   isSidebarOpen: boolean;
@@ -52,9 +53,9 @@ const Header: React.FC<HeaderProps> = ({ isSidebarOpen, setIsSidebarOpen }) => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
               d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          {now.toLocaleString(undefined, {
+          {formatPacificDateTime(now, {
             weekday: 'short', month: 'short', day: 'numeric',
-            hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+            hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short'
           })}
         </time>
 

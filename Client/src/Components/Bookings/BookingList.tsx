@@ -1,3 +1,4 @@
+import { formatPacificDate, getPacificDateKey } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -135,8 +136,7 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
         user_agent: nextFilters.user_agent || undefined,
         booking_status: nextFilters.booking_status || undefined,
         upcoming_from: upcoming ? (() => {
-          const now = new Date();
-          return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          return getPacificDateKey(new Date());
         })() : undefined,
         from_date: nextFilters.from_date || undefined,
         to_date: nextFilters.to_date || undefined,
@@ -243,7 +243,7 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
       label: 'Add Date',
       render: (v: string) => (
         <span className="text-sm text-gray-700">
-          {v ? new Date(v).toLocaleDateString() : '-'}
+          {v ? formatPacificDate(v) : '-'}
         </span>
       ),
     },
@@ -297,7 +297,7 @@ const BookingsList: React.FC<{ upcoming?: boolean }> = ({ upcoming = false }) =>
       label: 'Departure',
       render: (v: string) => (
         <span className="text-sm text-gray-700">
-          {v ? new Date(v).toLocaleDateString() : '-'}
+          {v ? formatPacificDate(v) : '-'}
         </span>
       ),
     },

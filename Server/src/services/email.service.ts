@@ -164,7 +164,7 @@ export const buildResetEmail = (email: string, code: string, link: string): stri
                 Need help? Contact our support team.
               </p>
               <p style="margin:0; font-size:12px; line-height:1.6; color:#8a8a8a;">
-                &copy; ${new Date().getFullYear()} PFB CRM. All rights reserved.
+                &copy; ${new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric' }).format(new Date())} PFB CRM. All rights reserved.
               </p>
             </td>
           </tr>

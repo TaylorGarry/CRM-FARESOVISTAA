@@ -1,3 +1,4 @@
+import { formatPacificDate } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -192,7 +193,7 @@ const IpRestriction: React.FC = () => {
     label: 'Add Date',
     render: (v: string) => (
       <span className="text-black whitespace-nowrap">
-        {v ? new Date(v).toLocaleDateString() : '-'}
+        {v ? formatPacificDate(v) : '-'}
       </span>
     ),
   },

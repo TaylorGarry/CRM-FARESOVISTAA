@@ -1,3 +1,4 @@
+import { formatPacificDate, formatPacificDateTime, toPacificDateTimeInput } from '../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -29,10 +30,7 @@ interface TicketingFormState {
 
 const localDateTime = (value?: string | null) => {
   if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16);
+  return toPacificDateTimeInput(value);
 };
 
 const dateValue = (value?: string | null) => value ? value.slice(0, 10) : '';
@@ -254,12 +252,12 @@ const TicketingPage: React.FC = () => {
     <form onSubmit={save} className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
       <Section title="Booking Details">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {readonlyField('Booking Date', booking.booking_date ? new Date(booking.booking_date).toLocaleString() : booking.add_date ? new Date(booking.add_date).toLocaleString() : '-')}
+          {readonlyField('Booking Date', booking.booking_date ? formatPacificDateTime(booking.booking_date) : booking.add_date ? formatPacificDateTime(booking.add_date) : '-')}
           {readonlyField('Agent', booking.add_by || '-')}
           {readonlyField('GK PNR', booking.gk_pnr || '')}
           {readonlyField('Airline PNR', booking.airline_pnr || '')}
           <Field label="Doi/Doc" type="date" value={form.doi_doc} onChange={set('doi_doc')} />
-          {readonlyField('Date of Travel', booking.departure_date ? new Date(booking.departure_date).toLocaleDateString() : '-')}
+          {readonlyField('Date of Travel', booking.departure_date ? formatPacificDate(booking.departure_date) : '-')}
         </div>
       </Section>
 
