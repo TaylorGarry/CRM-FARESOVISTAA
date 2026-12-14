@@ -193,7 +193,7 @@ const maskCvv = (value: unknown) => {
   return length ? '*'.repeat(Math.min(4, Math.max(3, length))) : '';
 };
 
-const safeBooking = (booking: any, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerExpiry = false) => ({
+const safeBooking = (booking: any, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerPaymentInfo = false) => ({
   _id: booking._id,
   pnr: booking.pnr,
   airline_pnr: booking.airline_pnr,
@@ -211,7 +211,11 @@ const safeBooking = (booking: any, includeContactDetails = true, customerView = 
   itinerary_html: customerView ? customerCreationImage(booking.booking_creation_itinerary_html, booking.add_by) : booking.itinerary_html,
   total_amount: booking.total_amount,
   currency: booking.currency,
-  billing_address: customerView ? '' : booking.billing_address || booking.address,
+  billing_address: customerView
+    ? (includeCustomerPaymentInfo && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL'
+      ? booking.billing_address || booking.address || ''
+      : '')
+    : booking.billing_address || booking.address,
   // CHANGED: expose masked card data (SELF_FILL) or empty (CUSTOMER_FILL) to the customer view
   payment_entry_option: booking.payment_entry_option || 'SELF_FILL',
   card_number: customerView
@@ -221,10 +225,10 @@ const safeBooking = (booking: any, includeContactDetails = true, customerView = 
     ? (booking.payment_entry_option === 'SELF_FILL' ? booking.card_holder_name || '' : '')
     : includeCardDetails ? booking.card_holder_name || '' : '',
   card_type: includeCardDetails ? booking.card_type || '' : '',
-  card_expiry_month: includeCardDetails || (customerView && includeCustomerExpiry && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
+  card_expiry_month: includeCardDetails || (customerView && includeCustomerPaymentInfo && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
     ? booking.card_expiry_month || ''
     : '',
-  card_expiry_year: includeCardDetails || (customerView && includeCustomerExpiry && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
+  card_expiry_year: includeCardDetails || (customerView && includeCustomerPaymentInfo && (booking.payment_entry_option || 'SELF_FILL') === 'SELF_FILL')
     ? booking.card_expiry_year || ''
     : '',
   cvv: customerView
@@ -232,8 +236,8 @@ const safeBooking = (booking: any, includeContactDetails = true, customerView = 
     : includeCardDetails ? booking.cvv || '' : '',
 });
 
-const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerExpiry = false) => ({
-  booking: safeBooking(booking, includeContactDetails, customerView, includeCardDetails, includeCustomerExpiry),
+const responseData = (booking: any, cca: any, includePrivate = false, includeSupportingDocuments = includePrivate, includeContactDetails = true, customerView = false, includeCardDetails = false, includeCustomerPaymentInfo = false) => ({
+  booking: safeBooking(booking, includeContactDetails, customerView, includeCardDetails, includeCustomerPaymentInfo),
   cca: {
     _id: cca?._id,
     status: cca?.status || 'DRAFT',
@@ -366,10 +370,10 @@ export const getPublicCca = async (req: Request, res: Response) => {
   try {
     const result = await loadPublicCca(String(req.params.token));
     if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
-    const includeCustomerExpiry = result.cca.status !== 'DONE';
+    const includeCustomerPaymentInfo = result.cca.status !== 'DONE';
     return res.json({
       success: true,
-      data: responseData(result.booking, result.cca, false, false, true, true, false, includeCustomerExpiry),
+      data: responseData(result.booking, result.cca, false, false, true, true, false, includeCustomerPaymentInfo),
     });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
