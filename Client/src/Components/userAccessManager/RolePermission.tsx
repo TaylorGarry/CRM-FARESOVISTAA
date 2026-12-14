@@ -18,6 +18,8 @@ interface RolePermission {
   changeBookingFares: boolean;
   viewBookingContacts: boolean;
   viewBookingWorkLog: boolean;
+  requestCardOtp: boolean;
+  showAllBookings: boolean;
   roleper_status: string;
   additional_permissions?: string[];
 }
@@ -62,6 +64,8 @@ const RolePermission: React.FC = () => {
     changeBookingFares: false,
     viewBookingContacts: false,
     viewBookingWorkLog: false,
+    requestCardOtp: false,
+    showAllBookings: false,
     roleper_status: 'Enabled',
     additional_permissions: []
   });
@@ -135,7 +139,9 @@ const RolePermission: React.FC = () => {
         downloadBookings: Boolean(permission.downloadBookings),
         changeBookingFares: Boolean(permission.changeBookingFares),
         viewBookingContacts: Boolean(permission.viewBookingContacts),
-        viewBookingWorkLog: Boolean(permission.viewBookingWorkLog)
+        viewBookingWorkLog: Boolean(permission.viewBookingWorkLog),
+        requestCardOtp: Boolean(permission.requestCardOtp),
+        showAllBookings: Boolean(permission.showAllBookings)
       })));
     } catch (error) {
       console.error('Error fetching role permissions:', error);
@@ -172,6 +178,8 @@ const RolePermission: React.FC = () => {
           changeBookingFares: false,
           viewBookingContacts: false,
           viewBookingWorkLog: false,
+          requestCardOtp: false,
+          showAllBookings: false,
           roleper_status: 'Enabled'
         }));
       }
@@ -295,7 +303,7 @@ const RolePermission: React.FC = () => {
     setFormData({
       roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
       cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
-      downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
+      downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false, requestCardOtp: false, showAllBookings: false,
       roleper_status: 'Enabled', additional_permissions: []
     });
     setIsEdit(false);
@@ -306,7 +314,7 @@ const RolePermission: React.FC = () => {
     setFormData({
       roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
       cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
-      downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
+      downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false, requestCardOtp: false, showAllBookings: false,
       roleper_status: 'Enabled', additional_permissions: []
     });
     setIsEdit(false);
@@ -400,7 +408,7 @@ const RolePermission: React.FC = () => {
                   setFormData({
                     roleper_roleid: '', roleper_mainmenu: [], roleper_submenu: [],
                     cardVerPer: 0, PayVerPer: 0, ticketVerPer: 0, dashboardPer: false, mcoReport: false, downloadCcaReport: false, sendCca: false,
-                    downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false,
+                    downloadBookings: false, changeBookingFares: false, viewBookingContacts: false, viewBookingWorkLog: false, requestCardOtp: false, showAllBookings: false,
                     roleper_status: 'Enabled', additional_permissions: []
                   });
                 }}
@@ -798,6 +806,22 @@ const RolePermission: React.FC = () => {
                         <p className="text-[11px] text-black/60">{formData.viewBookingWorkLog ? 'Enabled' : 'Disabled'}</p>
                       </div>
                       <ToggleSwitch on={formData.viewBookingWorkLog} onClick={() => setFormData(prev => ({ ...prev, viewBookingWorkLog: !prev.viewBookingWorkLog }))} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[12px] sm:text-[13px] font-medium text-black">Request OTP to View Card Records</p>
+                        <p className="text-[11px] text-black/60">Allows temporary card access requests</p>
+                      </div>
+                      <ToggleSwitch on={formData.requestCardOtp} onClick={() => setFormData(prev => ({ ...prev, requestCardOtp: !prev.requestCardOtp }))} />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[12px] sm:text-[13px] font-medium text-black">Show All Bookings</p>
+                        <p className="text-[11px] text-black/60">View bookings outside normal assignment visibility</p>
+                      </div>
+                      <ToggleSwitch on={formData.showAllBookings} onClick={() => setFormData(prev => ({ ...prev, showAllBookings: !prev.showAllBookings }))} />
                     </div>
                   </div>
 

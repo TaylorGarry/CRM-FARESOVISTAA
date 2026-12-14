@@ -73,6 +73,7 @@ const BookingDetail: React.FC = () => {
   const isAdmin = isAdminUser(user);
   const [canChangeFares, setCanChangeFares] = useState(false);
   const [canViewBookingContacts, setCanViewBookingContacts] = useState(isAdmin);
+  const [cardAccessNow, setCardAccessNow] = useState(Date.now());
 
   useEffect(() => {
     let active = true;
@@ -112,6 +113,39 @@ const BookingDetail: React.FC = () => {
    */
   const [mode, setMode] = useState<'loading' | 'edit' | 'readonly'>('loading');
   const [lockedByName, setLockedByName] = useState<string>('');
+
+  useEffect(() => {
+    if (!booking?.cardAccessExpiresAt || isAdmin) return;
+    const expiry = new Date(booking.cardAccessExpiresAt).getTime();
+    const timer = window.setTimeout(() => {
+      setBooking(current => current ? { ...current, card_number: '', cvv: '', card_holder_name: '', card_type: '', card_expiry_month: '', card_expiry_year: '' } : current);
+      setCardAccessNow(Date.now());
+    }, Math.max(0, expiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [booking?.cardAccessExpiresAt, isAdmin]);
+
+  useEffect(() => {
+    if (!id || !booking?.cardAccessExpiresAt || isAdmin) return;
+    const refreshCardAuthorization = async () => {
+      try {
+        const response = await bookingApi.getById(id);
+        const latest = response.data.data;
+        setBooking(current => current ? {
+          ...current,
+          card_number: latest.card_number || '',
+          cvv: latest.cvv || '',
+          card_holder_name: latest.card_holder_name || '',
+          card_type: latest.card_type || '',
+          card_expiry_month: latest.card_expiry_month || '',
+          card_expiry_year: latest.card_expiry_year || '',
+          cardAccessExpiresAt: latest.cardAccessExpiresAt || null,
+        } : current);
+        if (!latest.cardAccessExpiresAt) setCardAccessNow(Date.now());
+      } catch { /* Keep the current view if a transient refresh fails. */ }
+    };
+    const timer = window.setInterval(refreshCardAuthorization, 3000);
+    return () => window.clearInterval(timer);
+  }, [id, booking?.cardAccessExpiresAt, isAdmin]);
 
   /* --------------------------------------------------------------- */
   /* Fetch booking + history + acquire lock                          */
@@ -454,6 +488,7 @@ return (
           booking={booking}
           readOnly={mode === 'readonly'}
           isAdmin={isAdmin}
+          canViewSavedCard={Boolean(booking.cardAccessExpiresAt && new Date(booking.cardAccessExpiresAt).getTime() > cardAccessNow && booking.card_number)}
           onSaved={onBookingUpdated}
         />
       )}

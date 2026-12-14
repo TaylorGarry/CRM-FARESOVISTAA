@@ -10,6 +10,7 @@ interface Props {
   booking: BookingRecord;
   readOnly: boolean;
   isAdmin: boolean;
+  canViewSavedCard?: boolean;
   onSaved: (updated: BookingRecord) => void;
 }
 
@@ -129,7 +130,7 @@ type FieldKey =
   | 'card_expiry_year'
   | 'card_expiry_month';
 
-const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, onSaved }) => {
+const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, canViewSavedCard = false, onSaved }) => {
   // Draft for the "new card" section
   const [draft, setDraft] = useState({
     card_number: '',
@@ -247,7 +248,7 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, onSaved }
         <div className="border-t border-dashed border-gray-200 mb-5" />
 
         {/* ---------- CURRENT CARD: admin only ---------- */}
-        {isAdmin ? <>
+        {isAdmin || canViewSavedCard ? <>
         <SectionTitle
           title="Saved Card"
           icon={

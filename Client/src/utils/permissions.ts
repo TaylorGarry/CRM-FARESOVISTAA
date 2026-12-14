@@ -13,6 +13,8 @@ export interface MenuPermission {
   changeBookingFares?: boolean;
   viewBookingContacts?: boolean;
   viewBookingWorkLog?: boolean;
+  requestCardOtp?: boolean;
+  showAllBookings?: boolean;
 }
 
 export const isAdminUser = (user: User | null) => Boolean(

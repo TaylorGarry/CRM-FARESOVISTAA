@@ -8,6 +8,7 @@ import { RolePermission } from '../../models/Auth/RolePermission.model';
 import { User } from '../../models/Auth/User.model';
 import { verifyToken } from '../../services/token.service';
 import { formatAddedBy } from '../../services/addByDisplay.service';
+import { getTemporaryCardAccessExpiry } from './cardAccess.controller';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -68,12 +69,13 @@ const getUserDepartments = async (req: Request): Promise<string[]> => {
   ));
 };
 
-const getBookingVisibilityFilter = async (req: Request): Promise<Record<string, any> | null> => {
+const getBookingVisibilityFilter = async (req: Request, allowShowAll = true): Promise<Record<string, any> | null> => {
   const user = getUser(req);
 
   if (user.isAdmin || user.user_role?.trim().toLowerCase() === 'admin') {
     return null;
   }
+  if (allowShowAll && await hasBookingFeaturePermission(req, 'showAllBookings')) return null;
 
   const userId = String(user.user_id);
   const departments = await getUserDepartments(req);
@@ -162,7 +164,7 @@ const getRoleForUser = async (userRole?: string) => {
   }).select('role_id role_name department_role').lean();
 };
 
-type BookingFeaturePermission = 'downloadBookings' | 'changeBookingFares' | 'viewBookingContacts' | 'viewBookingWorkLog';
+type BookingFeaturePermission = 'downloadBookings' | 'changeBookingFares' | 'viewBookingContacts' | 'viewBookingWorkLog' | 'showAllBookings';
 
 const hasBookingFeaturePermission = async (req: Request, permissionName: BookingFeaturePermission): Promise<boolean> => {
   if (isAdminUser(req)) return true;
@@ -193,7 +195,8 @@ const hasFareChanges = (updates: Record<string, any>, current: Record<string, an
 
 const bookingForViewer = async (req: Request, value: any) => {
   const booking = typeof value?.toObject === 'function' ? value.toObject() : { ...value };
-  const withCardVisibility = isAdminUser(req) ? booking : withoutBookingCardDetails(booking);
+  const cardAccessExpiry = !isAdminUser(req) ? await getTemporaryCardAccessExpiry(getUserId(req), String(booking._id)) : null;
+  const withCardVisibility = isAdminUser(req) || cardAccessExpiry ? { ...booking, cardAccessExpiresAt: cardAccessExpiry } : withoutBookingCardDetails(booking);
   return await hasBookingFeaturePermission(req, 'viewBookingContacts')
     ? withCardVisibility
     : withoutBookingContacts(withCardVisibility);
@@ -1375,7 +1378,7 @@ export const createBookingAssignment = async (
       });
     }
 
-    const visibilityFilter = await getBookingVisibilityFilter(req);
+    const visibilityFilter = await getBookingVisibilityFilter(req, false);
     const booking = await BookingModel.findOne({
       _id: booking_id,
       delete_status: false,
@@ -1550,7 +1553,7 @@ export const handleBookingAssignment = async (
       return res.status(404).json({ success: false, message: 'Assignment not found' });
     }
 
-    const visibilityFilter = await getBookingVisibilityFilter(req);
+    const visibilityFilter = await getBookingVisibilityFilter(req, false);
     const booking = await BookingModel.findOne({
       _id: assignment.booking_id,
       delete_status: false,

@@ -41,6 +41,7 @@ export interface BookingRecord {
   card_type?: string;
   card_expiry_month?: string;
   card_expiry_year?: string;
+  cardAccessExpiresAt?: string | null;
 
   billing_address?: string;
 
