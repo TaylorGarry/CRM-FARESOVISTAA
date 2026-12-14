@@ -17,7 +17,7 @@ import { handleFormKeyDown } from '../../utils/handleFormKeyDown';
 import DateInput from '../../utils/DateInput';
 import MaskedInput from '../../utils/MaskedInput';
 import { useAuth } from '../../hooks/useAuth';
-import { loadRolePermission } from '../../utils/permissions';
+import { isAdminUser, loadRolePermission } from '../../utils/permissions';
 
 const emptyPax: BookingPax = {
   type: 'Adult',
@@ -100,7 +100,9 @@ const BookingForm: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
   const { user } = useAuth();
+  const isAdmin = isAdminUser(user);
   const [canChangeFares, setCanChangeFares] = useState(false);
+  const [canViewBookingContacts, setCanViewBookingContacts] = useState(isAdmin);
 
   const [form, setForm] = useState<FormState>(initialForm);
   const [saleTypes, setSaleTypes] = useState<SaleType[]>([]);
@@ -109,13 +111,32 @@ const BookingForm: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const contactDetailsMasked = isEdit && !canViewBookingContacts;
+  const maskEmailValue = (value: string) => {
+    const at = value.indexOf('@');
+    return at < 0 ? '*'.repeat(value.length) : `${'*'.repeat(Math.max(3, at))}${value.slice(at)}`;
+  };
+
   useEffect(() => {
     let active = true;
+    if (isAdmin) {
+      setCanChangeFares(true);
+      setCanViewBookingContacts(true);
+      return () => { active = false; };
+    }
     loadRolePermission(user).then(permission => {
-      if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
-    }).catch(() => { if (active) setCanChangeFares(false); });
+      if (active) {
+        setCanChangeFares(Boolean(permission?.changeBookingFares));
+        setCanViewBookingContacts(Boolean(permission?.viewBookingContacts));
+      }
+    }).catch(() => {
+      if (active) {
+        setCanChangeFares(false);
+        setCanViewBookingContacts(false);
+      }
+    });
     return () => { active = false; };
-  }, [user]);
+  }, [user, isAdmin]);
 
   useEffect(() => {
     let active = true;
@@ -438,6 +459,11 @@ return (
           </svg>
         }
       >
+        {contactDetailsMasked && (
+          <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Email and phone details are masked and cannot be edited without the View Booking Contact Details permission.
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className={labelCls}>PNR<RequiredDot /></label>
@@ -471,27 +497,30 @@ return (
             <input
               type="email"
               className={inputCls}
-              value={form.email}
+              value={contactDetailsMasked ? maskEmailValue(form.email) : form.email}
               onChange={(e) => update('email', e.target.value)}
               placeholder="Email"
+              disabled={isEdit && !canViewBookingContacts}
             />
           </div>
           <div>
             <label className={labelCls}>Billing Phone Number<RequiredDot /></label>
             <input
               className={inputCls}
-              value={form.billing_phone}
+              value={contactDetailsMasked ? form.billing_phone.replace(/\d/g, '*') : form.billing_phone}
               onChange={(e) => update('billing_phone', e.target.value)}
               placeholder="Billing Phone Number"
+              disabled={isEdit && !canViewBookingContacts}
             />
           </div>
           <div>
             <label className={labelCls}>Alternate Phone</label>
             <input
               className={inputCls}
-              value={form.alternate_phone}
+              value={contactDetailsMasked ? form.alternate_phone.replace(/\d/g, '*') : form.alternate_phone}
               onChange={(e) => update('alternate_phone', e.target.value)}
               placeholder="Alternate Phone"
+              disabled={isEdit && !canViewBookingContacts}
             />
           </div>
         </div>

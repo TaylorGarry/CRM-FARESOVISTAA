@@ -94,6 +94,18 @@ const canDownloadCcaReport = async (req: Request) => {
   return Boolean(permission?.downloadCcaReport);
 };
 
+const canViewContactDetails = async (req: Request) => {
+  if (isAdminRequest(req)) return true;
+  const roleId = String((req as any).user?.user_role || '').trim();
+  if (!roleId) return false;
+  const permission = await RolePermission.findOne({
+    roleper_roleid: roleId,
+    roleper_status: 'Enabled',
+    delete_status: 'False',
+  }).select('viewBookingContacts').lean();
+  return Boolean(permission?.viewBookingContacts);
+};
+
 const canSendCca = async (req: Request) => {
   if (isAdminRequest(req)) return true;
   const roleId = String((req as any).user?.user_role || '').trim();
@@ -143,10 +155,7 @@ const ccaChanges = (previous: any, updates: Record<string, unknown>) => Object.e
   });
 
 const maskPhone = (value: unknown) => {
-  const phone = String(value || '');
-  const digitCount = (phone.match(/\d/g) || []).length;
-  let digitIndex = 0;
-  return phone.replace(/\d/g, digit => digitIndex++ < digitCount - 2 ? '*' : digit);
+  return String(value || '').replace(/\d/g, '*');
 };
 
 const maskEmail = (value: unknown) => {
@@ -154,7 +163,7 @@ const maskEmail = (value: unknown) => {
   const at = email.indexOf('@');
   if (at < 0) return email ? '*'.repeat(email.length) : '';
   const local = email.slice(0, at);
-  return `${local ? `${local[0]}${'*'.repeat(Math.max(1, local.length - 1))}` : '*'}@${email.slice(at + 1)}`;
+  return `${'*'.repeat(Math.max(3, local.length))}@${email.slice(at + 1)}`;
 };
 
 const customerCreationImage = (html: string, creatorLogin: string) => {
@@ -249,10 +258,8 @@ export const getCca = async (req: Request, res: Response) => {
     if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
     const canDownload = await canDownloadCcaReport(req);
-    const canViewContacts = await RolePermission.findOne({
-      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
-    }).select('viewBookingContacts').lean();
-    return res.json({ success: true, data: responseData(booking, cca, canDownload, canDownload, Boolean(canViewContacts?.viewBookingContacts), false, isAdminRequest(req)) });
+    const canViewContacts = await canViewContactDetails(req);
+    return res.json({ success: true, data: responseData(booking, cca, canDownload, canDownload, canViewContacts, false, isAdminRequest(req)) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to load CCA' }); }
 };
 
@@ -263,10 +270,8 @@ export const getCcaChanges = async (req: Request, res: Response) => {
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).select('change_log').lean();
-    const permission = await RolePermission.findOne({
-      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
-    }).select('viewBookingContacts').lean();
-    const data = permission?.viewBookingContacts ? cca?.change_log || [] : (cca?.change_log || []).map(change => {
+    const canViewContacts = await canViewContactDetails(req);
+    const data = canViewContacts ? cca?.change_log || [] : (cca?.change_log || []).map(change => {
       if (change.field === 'customer_email') return { ...change, old_value: maskEmail(change.old_value), new_value: maskEmail(change.new_value) };
       if (change.field === 'contact_no') return { ...change, old_value: maskPhone(change.old_value), new_value: maskPhone(change.new_value) };
       return change;
@@ -286,10 +291,8 @@ export const getCcaReport = async (req: Request, res: Response) => {
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const cca = await CcaModel.findOne({ booking_id: String(booking._id) }).lean();
-    const rolePermission = await RolePermission.findOne({
-      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
-    }).select('viewBookingContacts').lean();
-    return res.json({ success: true, data: responseData(booking, cca, true, true, Boolean(rolePermission?.viewBookingContacts), false, isAdminRequest(req)) });
+    const canViewContacts = await canViewContactDetails(req);
+    return res.json({ success: true, data: responseData(booking, cca, true, true, canViewContacts, false, isAdminRequest(req)) });
   } catch {
     return res.status(500).json({ success: false, message: 'Failed to load CCA report' });
   }
@@ -305,6 +308,7 @@ export const sendCca = async (req: Request, res: Response) => {
     if (!await canAgentAccessBooking(req, booking)) return res.status(404).json({ success: false, message: 'Booking not found' });
     const bookingId = String(booking._id);
     const previousCca = await CcaModel.findOne({ booking_id: bookingId }).lean();
+    const canViewContacts = await canViewContactDetails(req);
     // The UI may intentionally mask contact data for roles without contact-view
     // permission. Never use that display value as an email recipient.
     const recipientEmail = String(booking.email || previousCca?.customer_email || '').trim().toLowerCase();
@@ -317,7 +321,7 @@ export const sendCca = async (req: Request, res: Response) => {
       customer_email: recipientEmail,
       ...(Array.isArray(req.body.passenger_names) ? { passenger_names: req.body.passenger_names.map((name: unknown) => String(name)) } : {}),
       ...(req.body.airline_pnr !== undefined ? { airline_pnr: String(req.body.airline_pnr) } : {}),
-      ...(req.body.contact_no !== undefined ? { contact_no: String(req.body.contact_no) } : {}),
+      ...(canViewContacts && req.body.contact_no !== undefined ? { contact_no: String(req.body.contact_no) } : {}),
       ...(req.body.billing_address !== undefined ? { billing_address: String(req.body.billing_address) } : {}),
       ...(req.body.remarks !== undefined ? { remarks: String(req.body.remarks) } : {}),
     };
@@ -342,10 +346,7 @@ export const sendCca = async (req: Request, res: Response) => {
     const sent = await sendEmail({ to: recipientEmail, subject: 'Credit Card Authorization Form', html: `<p>Please complete your Credit Card Authorization Form for booking <strong>${booking.pnr}</strong>.</p><p><a href="${link}">Complete the Credit Card Authorization Form</a></p>` });
     if (!sent) return res.status(502).json({ success: false, message: 'CCA was created but the email could not be sent' });
     const isAdmin = isAdminRequest(req);
-    const rolePermission = await RolePermission.findOne({
-      roleper_roleid: String((req as any).user?.user_role || ''), roleper_status: 'Enabled', delete_status: 'False',
-    }).select('viewBookingContacts').lean();
-    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, Boolean(rolePermission?.viewBookingContacts), false, isAdmin) });
+    return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, canViewContacts, false, isAdmin) });
   } catch { return res.status(500).json({ success: false, message: 'Failed to send CCA' }); }
 };
 

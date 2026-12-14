@@ -165,6 +165,7 @@ const getRoleForUser = async (userRole?: string) => {
 type BookingFeaturePermission = 'downloadBookings' | 'changeBookingFares' | 'viewBookingContacts' | 'viewBookingWorkLog';
 
 const hasBookingFeaturePermission = async (req: Request, permissionName: BookingFeaturePermission): Promise<boolean> => {
+  if (isAdminUser(req)) return true;
   const roleId = String(getUser(req).user_role || '').trim();
   if (!roleId) return false;
   const permission = await RolePermission.findOne({
@@ -192,11 +193,10 @@ const hasFareChanges = (updates: Record<string, any>, current: Record<string, an
 
 const bookingForViewer = async (req: Request, value: any) => {
   const booking = typeof value?.toObject === 'function' ? value.toObject() : { ...value };
-  if (!isAdminUser(req)) return withoutBookingCardDetails(booking);
-  if (!(await hasBookingFeaturePermission(req, 'viewBookingContacts'))) {
-    return withoutBookingContacts(booking);
-  }
-  return booking;
+  const withCardVisibility = isAdminUser(req) ? booking : withoutBookingCardDetails(booking);
+  return await hasBookingFeaturePermission(req, 'viewBookingContacts')
+    ? withCardVisibility
+    : withoutBookingContacts(withCardVisibility);
 };
 
 const withoutBookingCardDetails = (booking: Record<string, any>) => ({
@@ -217,10 +217,7 @@ const withoutBookingContacts = (booking: Record<string, any>) => ({
 });
 
 const maskPhone = (value: unknown) => {
-  const phone = String(value || '');
-  const digitCount = (phone.match(/\d/g) || []).length;
-  let digitIndex = 0;
-  return phone.replace(/\d/g, digit => digitIndex++ < digitCount - 2 ? '*' : digit);
+  return String(value || '').replace(/\d/g, '*');
 };
 
 const maskEmail = (value: unknown) => {
@@ -229,7 +226,7 @@ const maskEmail = (value: unknown) => {
   if (at < 0) return email ? '*'.repeat(email.length) : '';
   const local = email.slice(0, at);
   const domain = email.slice(at + 1);
-  return `${local ? `${local[0]}${'*'.repeat(Math.max(1, local.length - 1))}` : '*'}@${domain}`;
+  return `${'*'.repeat(Math.max(3, local.length))}@${domain}`;
 };
 
 const enrichAssignmentNames = async (rows: any[]) => {

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import BookingEmail from '../../models/Bookings/bookingEmail.model';
 import { EmailTemplate } from '../../models/ManageMasters/EmailTemplate.model';
+import { RolePermission } from '../../models/Auth/RolePermission.model';
 import { sendEmail } from '../../services/email.service';
 import { verifyToken } from '../../services/token.service';
 
@@ -55,17 +56,45 @@ const populateTemplate = (templateBody: string, booking: any, cancellationCharge
   return html;
 };
 
-const getSender = (req: Request) => {
+const getRequestUser = (req: Request) => {
   const token = req.headers.authorization?.replace('Bearer ', '');
-  const user = (req as any).user || (token ? verifyToken(token) : {}) || {};
+  return (req as any).user || (token ? verifyToken(token) : {}) || {};
+};
+
+const getSender = (req: Request) => {
+  const user = getRequestUser(req);
   return String(user.user_name || user.name || user.user_login || user.login || '');
+};
+
+const canViewBookingContacts = async (req: Request): Promise<boolean> => {
+  const user = getRequestUser(req);
+  if (user.isAdmin || String(user.user_role || '').trim().toLowerCase() === 'admin') return true;
+  const roleId = String(user.user_role || '').trim();
+  if (!roleId) return false;
+  const permission = await RolePermission.findOne({
+    roleper_roleid: roleId,
+    roleper_status: 'Enabled',
+    delete_status: 'False',
+  }).select('viewBookingContacts').lean();
+  return Boolean(permission?.viewBookingContacts);
+};
+
+const maskEmail = (value: unknown) => {
+  const email = String(value || '');
+  const at = email.indexOf('@');
+  if (at < 0) return email ? '*'.repeat(email.length) : '';
+  const local = email.slice(0, at);
+  return `${'*'.repeat(Math.max(3, local.length))}@${email.slice(at + 1)}`;
 };
 
 export const sendBookingEmail = async (req: Request, res: Response) => {
   try {
+    if (!await canViewBookingContacts(req)) {
+      return res.status(403).json({ success: false, message: 'The View Booking Contact Details permission is required to email the saved customer address' });
+    }
     const booking = await BookingModel.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
-    const to = String(req.body.to || '').trim();
+    const to = String(booking.email || '').trim();
     const template = await EmailTemplate.findOne({ _id: req.body.template_id, status: 'Enabled', delete_status: false });
     if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return res.status(400).json({ success: false, message: 'Enter a valid recipient email' });
     if (!template) return res.status(400).json({ success: false, message: 'Select an enabled email template' });
@@ -98,7 +127,11 @@ export const sendBookingEmail = async (req: Request, res: Response) => {
 export const listBookingEmails = async (req: Request, res: Response) => {
   try {
     const records = await BookingEmail.find({ booking_id: req.params.id }).sort({ sent_at: -1 }).lean();
-    return res.json({ success: true, data: records });
+    const canViewContacts = await canViewBookingContacts(req);
+    return res.json({
+      success: true,
+      data: canViewContacts ? records : records.map(record => ({ ...record, to: maskEmail(record.to) })),
+    });
   } catch (error) {
     console.error('Failed to load booking email history:', error);
     return res.status(500).json({ success: false, message: 'Failed to load email history' });

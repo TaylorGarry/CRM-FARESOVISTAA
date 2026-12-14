@@ -28,14 +28,21 @@ export const sendEmail = async (options: EmailOptions): Promise<boolean> => {
       },
     });
 
-    await transporter.sendMail({
+    const result = await transporter.sendMail({
       from: user,
       to: options.to,
       cc: options.cc,
       subject: options.subject,
       html: options.html,
     });
-    return true;
+    const accepted = (result.accepted || []).map((recipient: string | { address?: string }) =>
+      typeof recipient === 'string' ? recipient.toLowerCase() : String(recipient.address || '').toLowerCase()
+    );
+    const rejected = (result.rejected || []).map((recipient: string | { address?: string }) =>
+      typeof recipient === 'string' ? recipient.toLowerCase() : String(recipient.address || '').toLowerCase()
+    );
+    const target = options.to.trim().toLowerCase();
+    return accepted.includes(target) && !rejected.includes(target);
   } catch (error) {
     console.error('Email sending failed:', error);
     return false;
