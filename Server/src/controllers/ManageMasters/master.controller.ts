@@ -843,24 +843,6 @@ export const toggleAssignBookingStatus = async (req: Request, res: Response) => 
 
 export const getRolesForAssignBooking = async (_req: Request, res: Response) => {
   try {
-    console.log('[getRolesForAssignBooking] Model collection name:',
-      Role.collection.name);
-
-    const total = await Role.countDocuments({});
-    console.log('[getRolesForAssignBooking] Total docs in collection:', total);
-
-    const sample = await Role.find({}).limit(3).lean();
-    console.log('[getRolesForAssignBooking] Sample docs:',
-      JSON.stringify(sample, null, 2));
-
-    const withFalseString = await Role.countDocuments({ delete_status: 'False' });
-    console.log('[getRolesForAssignBooking] count delete_status="False":',
-      withFalseString);
-
-    const withFalseBoolean = await Role.countDocuments({ delete_status: false } as any);
-    console.log('[getRolesForAssignBooking] count delete_status=false:',
-      withFalseBoolean);
-
     const roles = await Role.find({
       $or: [
         { delete_status: 'False' },
@@ -870,9 +852,6 @@ export const getRolesForAssignBooking = async (_req: Request, res: Response) => 
     } as any)
       .select('role_id role_name _id delete_status')
       .sort({ role_name: 1 });
-
-    console.log('[getRolesForAssignBooking] Found roles:', roles.length);
-
     res.json({ success: true, data: roles });
   } catch (e: any) {
     console.error('[getRolesForAssignBooking] ERROR:', e);

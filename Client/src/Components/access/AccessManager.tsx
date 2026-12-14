@@ -118,20 +118,15 @@ const Pager = ({ total, page, setPage }: { total: number; page: number; setPage:
 export default function AccessManager() {
   const location = useLocation();
   const path = location.pathname;
-  
-  console.log('AccessManager - Current path:', path);
 
   // Check which page to render
   if (path.includes('create-role')) {
-    console.log('Rendering RolePage');
     return <RolePage />;
   }
   if (path.includes('role-permission')) {
-    console.log('Rendering PermissionPage');
     return <PermissionPage />;
   }
   // Default to UserPage for 'create-user' or any other path
-  console.log('Rendering UserPage');
   return <UserPage />;
 }
 
