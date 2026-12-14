@@ -72,16 +72,26 @@ const BookingDetail: React.FC = () => {
   const { user } = useAuth();
   const isAdmin = isAdminUser(user);
   const [canChangeFares, setCanChangeFares] = useState(false);
+  const [canViewBookingContacts, setCanViewBookingContacts] = useState(isAdmin);
 
   useEffect(() => {
     let active = true;
     if (isAdmin) {
       setCanChangeFares(true);
+      setCanViewBookingContacts(true);
       return () => { active = false; };
     }
     loadRolePermission(user).then(permission => {
-      if (active) setCanChangeFares(Boolean(permission?.changeBookingFares));
-    }).catch(() => { if (active) setCanChangeFares(false); });
+      if (active) {
+        setCanChangeFares(Boolean(permission?.changeBookingFares));
+        setCanViewBookingContacts(Boolean(permission?.viewBookingContacts));
+      }
+    }).catch(() => {
+      if (active) {
+        setCanChangeFares(false);
+        setCanViewBookingContacts(false);
+      }
+    });
     return () => { active = false; };
   }, [user, isAdmin]);
 
@@ -426,6 +436,7 @@ return (
         <ContactInfoTab
           booking={booking}
           readOnly={mode === 'readonly'}
+          canViewContacts={canViewBookingContacts}
           onSaved={onBookingUpdated}
         />
       )}

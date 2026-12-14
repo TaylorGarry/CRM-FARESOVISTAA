@@ -2,15 +2,32 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { bookingApi, type BookingRecord } from '../../services/bookingApi';
 import BookingEmailComposer from './BookingEmailComposer';
+import { useAuth } from '../../hooks/useAuth';
+import { isAdminUser, loadRolePermission } from '../../utils/permissions';
 
 const BookingEmailPage: React.FC = () => {
   const { id: routeId } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const id = routeId || searchParams.get('bookingmaster_id') || '';
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = isAdminUser(user);
+  const [canViewContacts, setCanViewContacts] = useState(isAdmin);
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const returnToBookings = () => navigate('/bookings/all');
+
+  useEffect(() => {
+    let active = true;
+    if (isAdmin) {
+      setCanViewContacts(true);
+      return () => { active = false; };
+    }
+    loadRolePermission(user).then(permission => {
+      if (active) setCanViewContacts(Boolean(permission?.viewBookingContacts));
+    }).catch(() => { if (active) setCanViewContacts(false); });
+    return () => { active = false; };
+  }, [user, isAdmin]);
 
   useEffect(() => {
     if (!id) {
@@ -39,7 +56,7 @@ const BookingEmailPage: React.FC = () => {
         {loading ? (
           <div className="rounded-xl border border-gray-200 bg-white p-8 text-sm text-gray-500">Loading booking…</div>
         ) : booking ? (
-          <BookingEmailComposer booking={booking} onClose={returnToBookings} />
+          <BookingEmailComposer booking={booking} canSend={canViewContacts} onClose={returnToBookings} />
         ) : (
           <div className="rounded-xl border border-gray-200 bg-white p-8 text-sm text-gray-600">
             Booking not found. <button type="button" onClick={returnToBookings} className="font-medium text-blue-700 hover:underline">Return to All Bookings</button>

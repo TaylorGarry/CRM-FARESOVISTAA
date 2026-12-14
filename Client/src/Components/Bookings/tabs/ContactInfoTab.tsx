@@ -5,6 +5,7 @@ import { bookingApi, type BookingRecord } from '../../../services/bookingApi';
 interface Props {
   booking: BookingRecord;
   readOnly: boolean;
+  canViewContacts: boolean;
   onSaved: (updated: BookingRecord) => void;
 }
 
@@ -18,7 +19,7 @@ const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.
   </div>
 );
 
-const ContactInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
+const ContactInfoTab: React.FC<Props> = ({ booking, readOnly, canViewContacts, onSaved }) => {
   const [form, setForm] = useState({
     customer_name: booking.customer_name || '',
     billing_phone: booking.billing_phone || '',
@@ -36,6 +37,12 @@ const ContactInfoTab: React.FC<Props> = ({ booking, readOnly, onSaved }) => {
 
   const update = (key: keyof typeof form, value: string) =>
     setForm((p) => ({ ...p, [key]: value }));
+
+  const displayEmail = canViewContacts ? form.email : (() => {
+    const at = form.email.indexOf('@');
+    return at < 0 ? '*'.repeat(form.email.length) : `${'*'.repeat(Math.max(3, at))}${form.email.slice(at)}`;
+  })();
+  const displayPhone = (value: string) => canViewContacts ? value : value.replace(/\d/g, '*');
 
   const handleSave = async () => {
     if (!form.customer_name.trim()) {
@@ -86,6 +93,12 @@ const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-gray-700 mb-
 
       <div className="border-t border-dashed border-gray-200 mb-5" />
 
+      {!canViewContacts && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Email and phone details are masked. The View Booking Contact Details permission is required to view or edit them.
+        </p>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
         {/* ---------- LEFT: person ---------- */}
         <Section
@@ -117,9 +130,9 @@ const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-gray-700 mb-
               <label className={labelCls}>Phone :</label>
               <input
                 type="text"
-                value={form.billing_phone}
+                value={displayPhone(form.billing_phone)}
                 onChange={(e) => update('billing_phone', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canViewContacts}
                 className={inputCls}
               />
             </div>
@@ -128,9 +141,9 @@ const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-gray-700 mb-
               <label className={labelCls}>Alternate Phone :</label>
               <input
                 type="text"
-                value={form.alternate_phone}
+                value={displayPhone(form.alternate_phone)}
                 onChange={(e) => update('alternate_phone', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canViewContacts}
                 className={inputCls}
               />
             </div>
@@ -139,9 +152,9 @@ const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-gray-700 mb-
               <label className={labelCls}>Email :</label>
               <input
                 type="email"
-                value={form.email}
+                value={displayEmail}
                 onChange={(e) => update('email', e.target.value)}
-                disabled={readOnly}
+                disabled={readOnly || !canViewContacts}
                 className={inputCls}
               />
             </div>
