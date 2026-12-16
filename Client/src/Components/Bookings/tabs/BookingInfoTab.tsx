@@ -36,6 +36,7 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = f
     currency: booking.currency || 'USD',
     ticket_cost: String(booking.ticket_cost ?? 0),
     mco: String(booking.mco ?? 0),
+    airline_fee: String(booking.airline_fee ?? 0),
     quoted_fare: String(booking.quoted_fare ?? 0),
     issuance_fee: String(booking.issuance_fee ?? 0),
     arc: booking.arc || '',
@@ -318,6 +319,18 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 step="0.01"
                 value={form.mco}
                 onChange={(e) => update('mco', e.target.value)}
+                disabled={readOnly || !canChangeFares}
+                className={inputCls}
+              />
+            </div>
+
+            <div className={rowCls}>
+              <span className={labelCls}>Airline Fee :</span>
+              <input
+                type="number"
+                step="0.01"
+                value={form.airline_fee}
+                onChange={(e) => update('airline_fee', e.target.value)}
                 disabled={readOnly || !canChangeFares}
                 className={inputCls}
               />
