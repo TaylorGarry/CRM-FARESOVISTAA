@@ -84,6 +84,7 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = f
         currency: form.currency as 'USD' | 'CAD',
         ticket_cost: Number(form.ticket_cost) || 0,
         mco: Number(form.mco) || 0,
+        airline_fee: Number(form.airline_fee) || 0,
         quoted_fare: Number(form.quoted_fare) || 0,
         issuance_fee: Number(form.issuance_fee) || 0,
         arc: form.arc,
