@@ -9,8 +9,8 @@ export interface ActiveUser {
   user_email: string;
   user_role: string;
 }
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-// const API_URL = import.meta.env.VITE_API_URL || 'https://orca-app-woafk.ondigitalocean.app/api';
+// const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://orca-app-woafk.ondigitalocean.app/api';
 class ApiService {
   private api: AxiosInstance;
 
