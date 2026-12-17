@@ -269,6 +269,10 @@ export interface BookingWorkLogResponse {
   success: boolean;
   department: string;
   count: number;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
   data: BookingWorkLogEntry[];
 }
 
@@ -277,6 +281,8 @@ export interface BookingWorkLogResponse {
 /* ------------------------------------------------------------------ */
 
 export const bookingApi = {
+  getMetrics: (period: 'day' | 'month' | 'year', date: string) =>
+    api.get<{ success: boolean; period: string; date: string; count: number; totalAmount: number; mco: number }>('/bookings/metrics', { params: { period, date } }),
   sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string; free_flow_text?: Record<string, string> }) =>
     api.post<{ success: boolean; data: BookingEmailRecord }>(`/bookings/${id}/emails`, payload),
 
@@ -299,7 +305,7 @@ export const bookingApi = {
     params: { start, end },
     responseType: 'blob',
   }),
-  getBookingWorkLog: () => api.get<BookingWorkLogResponse>('/bookings/working-log'),
+  getBookingWorkLog: (params?: { page?: number; limit?: number }) => api.get<BookingWorkLogResponse>('/bookings/working-log', { params }),
 
   getById: (id: string) => api.get<ItemResponse>(`/bookings/${id}`),
 

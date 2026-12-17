@@ -1229,9 +1229,22 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
     const ownDepartment = String(ownRole?.department_role || ownRole?.role_name || '').trim();
     if (!ownDepartment) return res.status(403).json({ success: false, message: 'Your role has no department assigned' });
 
-    const [historyRows, assignmentRows] = await Promise.all([
-      BookingHistoryModel.find().sort({ created_at: -1 }).limit(5000).lean(),
-      AssignmentHistoryModel.find().sort({ assign_date: -1 }).limit(5000).lean(),
+    const currentUserId = String(user.user_id);
+    const currentUserLogin = String(user.user_login || '').toLowerCase();
+    const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit || '25'), 10) || 25));
+    const windowSize = page * limit;
+    const escapedLogin = currentUserLogin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const actorMatch = [{ update_by: currentUserId }, ...(currentUserLogin ? [{ update_by_login: new RegExp(`^${escapedLogin}$`, 'i') }] : [])];
+    const assignmentActorMatch = [
+      { assign_by: currentUserId }, { done_by: currentUserId },
+      ...(currentUserLogin ? [{ assign_by_login: new RegExp(`^${escapedLogin}$`, 'i') }, { done_by_login: new RegExp(`^${escapedLogin}$`, 'i') }] : []),
+    ];
+    const [historyRows, assignmentRows, historyTotal, assignmentTotal] = await Promise.all([
+      BookingHistoryModel.find({ $or: actorMatch }).sort({ created_at: -1 }).limit(windowSize).lean(),
+      AssignmentHistoryModel.find({ $or: assignmentActorMatch }).sort({ assign_date: -1 }).limit(windowSize).lean(),
+      BookingHistoryModel.countDocuments({ $or: actorMatch }),
+      AssignmentHistoryModel.countDocuments({ $or: assignmentActorMatch }),
     ]);
     const actorIds = Array.from(new Set([
       ...historyRows.map(row => String(row.update_by || '').trim()),
@@ -1264,8 +1277,6 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
     };
 
     const departmentKey = ownDepartment.toLowerCase();
-    const currentUserId = String(user.user_id);
-    const currentUserLogin = String(user.user_login || '').toLowerCase();
     const isCurrentUser = (actor: { userId: string; userLogin: string }) =>
       actor.userId === currentUserId || actor.userLogin.trim().toLowerCase() === currentUserLogin;
     const entries: any[] = [];
@@ -1314,10 +1325,179 @@ export const getBookingWorkLog = async (req: Request, res: Response): Promise<Re
       }
     }
     entries.sort((left, right) => new Date(right.happened_at || 0).getTime() - new Date(left.happened_at || 0).getTime());
-    return res.json({ success: true, department: ownDepartment, count: entries.length, data: entries });
+    const total = historyTotal + assignmentTotal * 2;
+    const start = (page - 1) * limit;
+    return res.json({ success: true, department: ownDepartment, count: Math.min(entries.length, limit), total, page, limit, totalPages: Math.ceil(total / limit), data: entries.slice(start, start + limit) });
   } catch (error) {
     console.error('Get booking work log error:', error);
     return res.status(500).json({ success: false, message: 'Failed to fetch booking work log' });
+  }
+};
+
+export const getBookingMetrics = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const period = String(req.query.period || '').toLowerCase();
+    const value = String(req.query.date || '');
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!['day', 'month', 'year'].includes(period) || !match) {
+      return res.status(400).json({ success: false, message: 'Use period=day|month|year and date=YYYY-MM-DD' });
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const validatedDate = new Date(Date.UTC(year, month - 1, day));
+    if (!year || month < 1 || month > 12 || day < 1 || day > 31 || validatedDate.getUTCFullYear() !== year || validatedDate.getUTCMonth() !== month - 1 || validatedDate.getUTCDate() !== day) {
+      return res.status(400).json({ success: false, message: 'Invalid date' });
+    }
+    const pacificMidnight = (y: number, m: number, d: number) => {
+      const wanted = Date.UTC(y, m - 1, d);
+      let instant = wanted;
+      const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+      });
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part => [part.type, part.value]));
+        const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+        instant += wanted - represented;
+      }
+      return new Date(instant);
+    };
+    const start = period === 'year' ? pacificMidnight(year, 1, 1)
+      : period === 'month' ? pacificMidnight(year, month, 1)
+        : pacificMidnight(year, month, day);
+    const end = period === 'year' ? pacificMidnight(year + 1, 1, 1)
+      : period === 'month' ? pacificMidnight(year, month + 1, 1)
+        : pacificMidnight(year, month, day + 1);
+    const visibilityFilter = await getBookingVisibilityFilter(req);
+    const matchFilter: Record<string, any> = {
+      delete_status: false,
+      $and: [
+        { $or: [
+        { add_date: { $gte: start, $lt: end } },
+        { add_date: null, createdAt: { $gte: start, $lt: end } },
+        ] },
+        ...(visibilityFilter ? [visibilityFilter] : []),
+      ],
+    };
+    const [summary] = await BookingModel.aggregate([
+      { $match: matchFilter },
+      { $group: { _id: null, count: { $sum: 1 }, totalAmount: { $sum: { $ifNull: ['$total_amount', 0] } }, mco: { $sum: { $ifNull: ['$mco', 0] } } } },
+    ]);
+    return res.json({ success: true, period, date: value, count: summary?.count || 0, totalAmount: summary?.totalAmount || 0, mco: summary?.mco || 0 });
+  } catch (error) {
+    console.error('Get booking metrics error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to calculate booking metrics' });
+  }
+};
+
+export const getDashboardData = async (req: Request, res: Response): Promise<Response> => {
+  try {
+    const period = String(req.query.period || 'day').toLowerCase();
+    if (!['day', 'month', 'year'].includes(period)) {
+      return res.status(400).json({ success: false, message: 'period must be day, month, or year' });
+    }
+    const date = String(req.query.date || '');
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match) return res.status(400).json({ success: false, message: 'date must use YYYY-MM-DD' });
+    const [, yearText, monthText, dayText] = match;
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const day = Number(dayText);
+    const validDate = new Date(Date.UTC(year, month - 1, day));
+    if (month < 1 || month > 12 || day < 1 || validDate.getUTCFullYear() !== year || validDate.getUTCMonth() !== month - 1 || validDate.getUTCDate() !== day) {
+      return res.status(400).json({ success: false, message: 'Invalid date' });
+    }
+
+    const page = (value: unknown) => Math.max(1, Number.parseInt(String(value || '1'), 10) || 1);
+    const createdPage = page(req.query.createdPage);
+    const departurePage = page(req.query.departurePage);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit || '25'), 10) || 25));
+    const visibilityFilter = await getBookingVisibilityFilter(req);
+    const bookingMatch = { $and: [{ delete_status: false }, ...(visibilityFilter ? [visibilityFilter] : [])] };
+    const createdDate = {
+      $dateToString: {
+        format: '%Y-%m-%d',
+        date: { $convert: { input: { $ifNull: ['$add_date', '$createdAt'] }, to: 'date', onError: null, onNull: null } },
+        timezone: 'America/Los_Angeles',
+      },
+    };
+    const departureText = { $convert: { input: '$departure_date', to: 'string', onError: '', onNull: '' } };
+    const isUsDate = { $regexMatch: { input: departureText, regex: /^\d{1,2}\/\d{1,2}\/\d{4}$/ } };
+    const isIsoDate = { $regexMatch: { input: departureText, regex: /^\d{4}-\d{2}-\d{2}$/ } };
+    const departureInstant = {
+      $switch: {
+        branches: [
+          { case: isUsDate, then: { $dateFromString: { dateString: departureText, format: '%m/%d/%Y', timezone: 'America/Los_Angeles', onError: null, onNull: null } } },
+          { case: isIsoDate, then: { $dateFromString: { dateString: departureText, format: '%Y-%m-%d', timezone: 'America/Los_Angeles', onError: null, onNull: null } } },
+        ],
+        default: { $convert: { input: '$departure_date', to: 'date', onError: null, onNull: null } },
+      },
+    };
+    const departureDate = { $dateToString: { format: '%Y-%m-%d', date: departureInstant, timezone: 'America/Los_Angeles' } };
+    const projection = {
+      pnr: 1, customer_name: 1, from: 1, destination: 1, departure_date: 1,
+      booking_status: 1, total_amount: 1, mco: 1, add_date: 1, createdAt: 1,
+    };
+    const bucketMonth = `${yearText}-${monthText}`;
+    const periodKey = period === 'year' ? yearText : period === 'month' ? bucketMonth : date;
+    const selectedPeriodDate = period === 'day' ? date : { $regex: `^${periodKey}` };
+    const includeAggregates = String(req.query.includeAggregates || 'true') !== 'false';
+    const facets: Record<string, any[]> = {
+      created: [
+        { $match: { dashboard_created_date: selectedPeriodDate } },
+        { $sort: { add_date: -1, createdAt: -1 } },
+        { $skip: (createdPage - 1) * limit }, { $limit: limit }, { $project: projection },
+      ],
+      departures: [
+        { $match: { dashboard_departure_date: selectedPeriodDate } },
+        { $sort: { add_date: -1, createdAt: -1 } },
+        { $skip: (departurePage - 1) * limit }, { $limit: limit }, { $project: projection },
+      ],
+      createdTotal: [{ $match: { dashboard_created_date: selectedPeriodDate } }, { $count: 'value' }],
+      departureTotal: [{ $match: { dashboard_departure_date: selectedPeriodDate } }, { $count: 'value' }],
+    };
+    if (includeAggregates) {
+      facets.createdCalendar = [
+        { $match: { dashboard_created_date: { $regex: `^${bucketMonth}-` } } },
+        { $group: { _id: '$dashboard_created_date', count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ];
+      facets.departureCalendar = [
+        { $match: { dashboard_departure_date: { $regex: `^${bucketMonth}-` } } },
+        { $group: { _id: '$dashboard_departure_date', count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ];
+      facets.createdByMonth = [
+        { $match: { dashboard_created_date: { $regex: `^${yearText}-` } } },
+        { $group: { _id: { $substrCP: ['$dashboard_created_date', 0, 7] }, count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ];
+    }
+    const aggregate = await BookingModel.aggregate([
+      { $match: bookingMatch },
+      { $addFields: { dashboard_created_date: createdDate, dashboard_departure_date: departureDate } },
+      { $facet: facets },
+    ]);
+    const result = aggregate[0] || {};
+    const createdTotal = result.createdTotal?.[0]?.value || 0;
+    const departureTotal = result.departureTotal?.[0]?.value || 0;
+    return res.json({
+      success: true,
+      date,
+      period,
+      limit,
+      created: { data: result.created || [], total: createdTotal, page: createdPage, totalPages: Math.ceil(createdTotal / limit) },
+      departures: { data: result.departures || [], total: departureTotal, page: departurePage, totalPages: Math.ceil(departureTotal / limit) },
+      calendar: includeAggregates ? {
+        created: (result.createdCalendar || []).map((bucket: any) => ({ date: bucket._id, count: bucket.count })),
+        departures: (result.departureCalendar || []).map((bucket: any) => ({ date: bucket._id, count: bucket.count })),
+      } : undefined,
+      createdByMonth: includeAggregates ? (result.createdByMonth || []).map((bucket: any) => ({ month: bucket._id, count: bucket.count })) : undefined,
+    });
+  } catch (error) {
+    console.error('Get dashboard data error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to load dashboard data' });
   }
 };
 
