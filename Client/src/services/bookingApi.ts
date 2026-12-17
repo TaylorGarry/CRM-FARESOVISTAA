@@ -32,7 +32,7 @@ export interface BookingRecord {
   ticket_cost?: number;
   airline_fee?: number;
   mco?: number;
-  currency: 'USD' | 'CAD';
+  currency: string;
   payment_entry_option?: 'SELF_FILL' | 'CUSTOMER_FILL';
 
   card_number?: string;
@@ -277,7 +277,7 @@ export interface BookingWorkLogResponse {
 /* ------------------------------------------------------------------ */
 
 export const bookingApi = {
-  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string }) =>
+  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string; free_flow_text?: Record<string, string> }) =>
     api.post<{ success: boolean; data: BookingEmailRecord }>(`/bookings/${id}/emails`, payload),
 
   getEmails: (id: string) => api.get<{ success: boolean; data: BookingEmailRecord[] }>(`/bookings/${id}/emails`),

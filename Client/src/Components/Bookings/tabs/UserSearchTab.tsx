@@ -4,7 +4,6 @@ import { bookingApi, type BookingRecord } from '../../../services/bookingApi';
 import { saleTypeApi } from '../../../services/masterApi';
 import { type SaleType } from '../../../types/master';
 import DateInput from '../../../utils/DateInput';
-import { TRIP_TYPES } from '../../../constants/bookingConstants';
 
 interface Props {
   booking: BookingRecord;
@@ -109,7 +108,7 @@ return (
               readOnly ? 'opacity-70' : ''
             }`}
           >
-            {TRIP_TYPES.map((t) => {
+            {(['Oneway', 'Roundtrip'] as const).map((t) => {
               const checked = tripType === t;
               return (
                 <label

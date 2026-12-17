@@ -2,9 +2,8 @@ import { formatPacificDate } from '../../../utils/pacificTime';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingRecord } from '../../../services/bookingApi';
-import { saleTypeApi } from '../../../services/masterApi';
-import { type SaleType } from '../../../types/master';
-import { BOOKING_STATUSES, CURRENCIES } from '../../../constants/bookingConstants';
+import { assignBookingStatusApi, currencyApi, saleTypeApi } from '../../../services/masterApi';
+import { type AssignBookingStatus, type Currency, type SaleType } from '../../../types/master';
 
 interface Props {
   booking: BookingRecord;
@@ -25,7 +24,7 @@ const Section: React.FC<{ icon: React.ReactNode; title: string; children: React.
 
 const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = false, onSaved }) => {
   const [form, setForm] = useState({
-    booking_status: booking.booking_status || 'New Booking',
+    booking_status: booking.booking_status || '',
     reason_of_sale: booking.reason_of_sale || '',
     pnr: booking.pnr || '',
     gk_pnr: booking.gk_pnr || '',
@@ -33,7 +32,7 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = f
     airline_pnr: booking.airline_pnr || '',
     airline_name: booking.airline_name || '',
 
-    currency: booking.currency || 'USD',
+    currency: booking.currency || '',
     ticket_cost: String(booking.ticket_cost ?? 0),
     mco: String(booking.mco ?? 0),
     airline_fee: String(booking.airline_fee ?? 0),
@@ -43,27 +42,29 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = f
     net_mco: String(booking.net_mco ?? 0),
   });
   const [saleTypes, setSaleTypes] = useState<SaleType[]>([]);
+  const [bookingStatuses, setBookingStatuses] = useState<AssignBookingStatus[]>([]);
+  const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
-    const fetchSaleTypes = async () => {
+    const fetchMasterOptions = async () => {
       try {
-        const res = await saleTypeApi.getAll();
-        if (active && res.data.success) {
-          setSaleTypes(
-            res.data.data.filter(
-              (saleType) =>
-                saleType.seal_status === 'Enabled' && saleType.seal_type.trim()
-            )
-          );
-        }
+        const [salesRes, statusesRes, currenciesRes] = await Promise.all([
+          saleTypeApi.getAll({ page: 1, limit: 500 }),
+          assignBookingStatusApi.getAll({ page: 1, limit: 500 }),
+          currencyApi.getAll({ page: 1, limit: 500 }),
+        ]);
+        if (!active) return;
+        if (salesRes.data.success) setSaleTypes(salesRes.data.data.filter((item) => item.seal_status === 'Enabled' && item.seal_type.trim()));
+        if (statusesRes.data.success) setBookingStatuses(statusesRes.data.data.filter((item) => item.status === 'Enabled' && item.bookingstatusname.trim()));
+        if (currenciesRes.data.success) setCurrencies(currenciesRes.data.data.filter((item) => item.currency_status === 'Enabled' && item.currency_name.trim()));
       } catch {
-        if (active) toast.error('Failed to load sale types');
+        if (active) toast.error('Failed to load booking master options');
       }
     };
 
-    fetchSaleTypes();
+    fetchMasterOptions();
     return () => { active = false; };
   }, []);
 
@@ -81,7 +82,7 @@ const BookingInfoTab: React.FC<Props> = ({ booking, readOnly, canChangeFares = f
         hk_pnr: form.hk_pnr,
         airline_pnr: form.airline_pnr,
         airline_name: form.airline_name,
-        currency: form.currency as 'USD' | 'CAD',
+        currency: form.currency,
         ticket_cost: Number(form.ticket_cost) || 0,
         mco: Number(form.mco) || 0,
         airline_fee: Number(form.airline_fee) || 0,
@@ -180,8 +181,11 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 disabled={readOnly}
                 className={inputCls}
               >
-                {BOOKING_STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                {form.booking_status && !bookingStatuses.some((status) => status.bookingstatusname === form.booking_status) && (
+                  <option value={form.booking_status}>{form.booking_status}</option>
+                )}
+                {bookingStatuses.map((status) => (
+                  <option key={status._id} value={status.bookingstatusname}>{status.bookingstatusname}</option>
                 ))}
               </select>
             </div>
@@ -295,8 +299,11 @@ const labelCls = 'text-[12px] sm:text-[13px] text-gray-600 font-medium';
                 disabled={readOnly || !canChangeFares}
                 className={inputCls}
               >
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                {form.currency && !currencies.some((currency) => currency.currency_name === form.currency) && (
+                  <option value={form.currency}>{form.currency}</option>
+                )}
+                {currencies.map((currency) => (
+                  <option key={currency._id} value={currency.currency_name}>{currency.currency_name}</option>
                 ))}
               </select>
             </div>

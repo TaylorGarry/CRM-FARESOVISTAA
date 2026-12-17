@@ -2,17 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { bookingApi, type BookingPax, type BookingPayload } from '../../services/bookingApi';
-import { assignBookingStatusApi, cardTypeApi, saleTypeApi } from '../../services/masterApi';
-import { type AssignBookingStatus, type CardType, type SaleType } from '../../types/master';
+import { assignBookingStatusApi, cardTypeApi, currencyApi, saleTypeApi } from '../../services/masterApi';
+import { type AssignBookingStatus, type CardType, type Currency, type SaleType } from '../../types/master';
 import RichTextEditor from "./RichTextEditor";
-import {
-  PAX_TYPES,
-  GENDERS,
-  TRIP_TYPES,
-  CURRENCIES,
-  EXPIRY_MONTHS,
-  EXPIRY_YEARS,
-} from '../../constants/bookingConstants';
 import { handleFormKeyDown } from '../../utils/handleFormKeyDown';
 import DateInput from '../../utils/DateInput';
 import MaskedInput from '../../utils/MaskedInput';
@@ -27,6 +19,11 @@ const emptyPax: BookingPax = {
   last_name: '',
   dob: '',
 };
+const paxTypes = ['Adult', 'Child', 'Infant'] as const;
+const genders = ['Male', 'Female', 'Other'] as const;
+const tripTypes = ['Oneway', 'Roundtrip'] as const;
+const expiryMonths = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
+const expiryYears = Array.from({ length: 31 }, (_, index) => String(new Date().getFullYear() + index));
 
 const RequiredDot = () => (
   <span className="ml-1 inline-block text-[9px] leading-none text-red-500" aria-label="required">●</span>
@@ -56,7 +53,7 @@ const initialForm = {
   ticket_cost: '',
   airline_fee: '',
   mco: '',
-  currency: 'USD' as 'USD' | 'CAD',
+  currency: 'USD',
   payment_entry_option: 'SELF_FILL' as 'SELF_FILL' | 'CUSTOMER_FILL',
   card_number: '',
   card_holder_name: '',
@@ -108,6 +105,7 @@ const BookingForm: React.FC = () => {
   const [saleTypes, setSaleTypes] = useState<SaleType[]>([]);
   const [bookingStatuses, setBookingStatuses] = useState<AssignBookingStatus[]>([]);
   const [cardTypes, setCardTypes] = useState<CardType[]>([]);
+  const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -183,6 +181,22 @@ const BookingForm: React.FC = () => {
     fetchBookingStatuses();
     return () => { active = false; };
   }, [isEdit]);
+
+  useEffect(() => {
+    let active = true;
+    const fetchCurrencies = async () => {
+      try {
+        const res = await currencyApi.getAll({ page: 1, limit: 500 });
+        if (active && res.data.success) {
+          setCurrencies(res.data.data.filter((currency) => currency.currency_status === 'Enabled' && currency.currency_name.trim()));
+        }
+      } catch {
+        if (active) toast.error('Failed to load currencies');
+      }
+    };
+    fetchCurrencies();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -573,7 +587,7 @@ return (
                       value={p.type}
                       onChange={(e) => updatePax(idx, 'type', e.target.value as BookingPax['type'])}
                     >
-                      {PAX_TYPES.map((t) => (
+                      {paxTypes.map((t) => (
                         <option key={t} value={t}>{t}</option>
                       ))}
                     </select>
@@ -584,7 +598,7 @@ return (
                       value={p.gender}
                       onChange={(e) => updatePax(idx, 'gender', e.target.value as BookingPax['gender'])}
                     >
-                      {GENDERS.map((g) => (
+                      {genders.map((g) => (
                         <option key={g} value={g}>{g}</option>
                       ))}
                     </select>
@@ -679,7 +693,7 @@ return (
                     value={p.type}
                     onChange={(e) => updatePax(idx, 'type', e.target.value as BookingPax['type'])}
                   >
-                    {PAX_TYPES.map((t) => (
+                    {paxTypes.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
@@ -691,7 +705,7 @@ return (
                     value={p.gender}
                     onChange={(e) => updatePax(idx, 'gender', e.target.value as BookingPax['gender'])}
                   >
-                    {GENDERS.map((g) => (
+                    {genders.map((g) => (
                       <option key={g} value={g}>{g}</option>
                     ))}
                   </select>
@@ -751,7 +765,7 @@ return (
           <div>
             <label className={labelCls}>Trip Type<RequiredDot /></label>
             <div className="inline-flex flex-wrap gap-1 p-1 rounded-lg bg-gray-100 border border-gray-200">
-              {TRIP_TYPES.map((t) => {
+              {tripTypes.map((t) => {
                 const checked = form.trip_type === t;
                 return (
                   <label
@@ -908,10 +922,13 @@ return (
               className={inputCls}
               value={form.currency}
               disabled={isEdit && !canChangeFares}
-              onChange={(e) => update('currency', e.target.value as 'USD' | 'CAD')}
+              onChange={(e) => update('currency', e.target.value)}
             >
-              {CURRENCIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+              {form.currency && !currencies.some((currency) => currency.currency_name === form.currency) && (
+                <option value={form.currency}>{form.currency}</option>
+              )}
+              {currencies.map((currency) => (
+                <option key={currency._id} value={currency.currency_name}>{currency.currency_name}</option>
               ))}
             </select>
           </div>
@@ -1010,7 +1027,7 @@ return (
               onChange={(e) => update('card_expiry_year', e.target.value)}
             >
               <option value="">Select Expiry Year</option>
-              {EXPIRY_YEARS.map((y) => (
+              {expiryYears.map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
@@ -1024,7 +1041,7 @@ return (
               onChange={(e) => update('card_expiry_month', e.target.value)}
             >
               <option value="">Select Expiry Month</option>
-              {EXPIRY_MONTHS.map((m) => (
+              {expiryMonths.map((m) => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
@@ -1140,3 +1157,4 @@ return (
 };
 
 export default BookingForm;
+
