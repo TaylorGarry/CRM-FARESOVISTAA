@@ -123,31 +123,53 @@ const Login: React.FC = () => {
         className="absolute inset-0 w-full h-full object-cover object-center"
         aria-hidden="true"
       />
-      {/* flat dark scrim — no gradient overlays, no arcs */}
+      {/* flat dark scrim */}
       <div className="absolute inset-0 bg-black/60" aria-hidden="true" />
 
       <div className="relative z-10 max-w-xl py-[10vh]">
-        <p className="mb-4 text-[10px] font-semibold tracking-[0.25em] text-white/70">
+        <p
+          className="mb-4 text-[10px] font-semibold tracking-[0.25em] !text-white"
+          style={{ color: '#ffffff', opacity: 0.85 }}
+        >
           TRAVEL &amp; AIRLINE OPERATIONS
         </p>
-        <h1 className="m-0 text-4xl lg:text-5xl xl:text-6xl font-semibold leading-tight text-white">
+
+        <h1
+          className="m-0 text-4xl lg:text-5xl xl:text-6xl font-semibold leading-tight !text-white"
+          style={{ color: '#ffffff' }}
+        >
           Precision in
           <br />
-          <span className="text-white/80">every operation.</span>
+          <span
+            className="!text-white"
+            style={{ color: '#ffffff', opacity: 0.9 }}
+          >
+            every operation.
+          </span>
         </h1>
-        <p className="mt-6 max-w-md text-[15px] leading-relaxed text-white/75">
+
+        <p
+          className="mt-6 max-w-md text-[15px] leading-relaxed !text-white"
+          style={{ color: '#ffffff', opacity: 0.85 }}
+        >
           One intelligent workspace for the people, routes, and decisions that keep your network moving.
         </p>
       </div>
 
-      <div className="relative z-10 flex items-center gap-3 text-[10px] uppercase tracking-widest text-white/60">
+      <div
+        className="relative z-10 flex items-center gap-3 text-[10px] uppercase tracking-widest !text-white"
+        style={{ color: '#ffffff' }}
+      >
         <span className="size-1.5 rounded-full bg-emerald-300" />
-        <span>Systems operational</span>
-        <span className="h-px w-7 bg-white/20" />
-        <span>v2.4.0</span>
+        <span className="!text-white" style={{ color: '#ffffff', opacity: 0.75 }}>
+          Systems operational
+        </span>
+        <span className="h-px w-7 bg-white/30" />
+        <span className="!text-white" style={{ color: '#ffffff', opacity: 0.75 }}>
+          v2.4.0
+        </span>
       </div>
     </aside>
-
     {/* ---------- Right Section — Form ---------- */}
     <section className="relative flex min-h-screen min-w-0 flex-col justify-center overflow-x-hidden bg-white px-6 py-10 sm:px-10 lg:px-16 xl:px-24">
       {/* Mobile brand */}
