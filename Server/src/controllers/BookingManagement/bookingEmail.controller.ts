@@ -1,4 +1,3 @@
-
 import { Request, Response } from 'express';
 import BookingModel from '../../models/Bookings/bookings.model';
 import BookingEmail from '../../models/Bookings/bookingEmail.model';
@@ -114,7 +113,8 @@ const buildItineraryHtml = (booking: any): string => {
 const populateTemplate = (
   templateBody: string,
   booking: any,
-  cancellationCharge?: string
+  cancellationCharge?: string,
+  freeFlowText: Record<string, string> = {}
 ): string => {
   const bodyLooksLikeHtml = /<\/?[a-z][\s\S]*?>/i.test(templateBody);
 
@@ -198,11 +198,15 @@ const populateTemplate = (
   const arrivalCity = booking.destination || '';
   const travelDate = booking.departure_date || '';
 
+  const bookingRef = String(booking.airline_pnr || '').trim() || String(booking.gk_pnr || '').trim();
+
   const replacements: Record<string, string> = {
     pnr_number: escapeHtml(booking.pnr),
     airline_pnr: escapeHtml(booking.airline_pnr),
     customer_name: escapeHtml(booking.customer_name),
     airline_name: escapeHtml(booking.airline_name),
+    gk_pnr: escapeHtml(booking.gk_pnr),
+    bookingref: escapeHtml(bookingRef),
 
     passenger_name: escapeHtml(passengerName),
     passenger_dob: escapeHtml(passengerDOB),
@@ -238,6 +242,7 @@ const populateTemplate = (
     card_type: escapeHtml(booking.card_type),
 
     itin_details: buildItineraryHtml(booking),
+    booking_creation_itinerary: safeItineraryHtml( booking.booking_creation_itinerary_html || '' ),
 
     billing_address: escapeHtml(address),
 
@@ -261,7 +266,11 @@ const populateTemplate = (
       : '',
   };
 
-  // Replace all supported placeholders
+  for (const [key, value] of Object.entries(freeFlowText)) {
+    replacements[`free_flow_text_${key}`] = escapeHtml(value);
+  }
+
+  // Replace all supported placeholders, including absent free-flow values.
   for (const [placeholder, value] of Object.entries(replacements)) {
     html = html.replace(
       new RegExp(`\\[${placeholder}\\]`, 'gi'),
@@ -269,8 +278,11 @@ const populateTemplate = (
     );
   }
 
+  html = html.replace(/\[free_flow_text_\d+\]/gi, '');
+
   return html;
 };
+
 
 // Get authenticated request user
 const getRequestUser = (req: Request) => {
@@ -379,6 +391,19 @@ export const sendBookingEmail = async (
       });
     }
 
+    const rawFreeFlowText = req.body.free_flow_text;
+    if (rawFreeFlowText !== undefined && (rawFreeFlowText === null || typeof rawFreeFlowText !== 'object' || Array.isArray(rawFreeFlowText))) {
+      return res.status(400).json({ success: false, message: 'free_flow_text must be an object with numeric keys and string values' });
+    }
+    const freeFlowText: Record<string, string> = {};
+    for (const [key, value] of Object.entries(rawFreeFlowText || {})) {
+      const numericKey = Number(key);
+      if (!/^\d+$/.test(key) || !Number.isSafeInteger(numericKey) || numericKey < 1 || typeof value !== 'string') {
+        return res.status(400).json({ success: false, message: 'free_flow_text must contain positive numeric keys and string values' });
+      }
+      freeFlowText[String(numericKey)] = value;
+    }
+
     let cancellationCharge: string | undefined;
 
     // Validate cancellation charge only for cancellation templates
@@ -410,7 +435,8 @@ export const sendBookingEmail = async (
     const html = populateTemplate(
       template.email_body,
       booking,
-      cancellationCharge
+      cancellationCharge,
+      freeFlowText
     );
 
     // Send email

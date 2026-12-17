@@ -4,7 +4,8 @@ import toast from 'react-hot-toast';
 
 import { api } from '../../services/api';
 import { bookingApi, type BookingRecord } from '../../services/bookingApi';
-import { BOOKING_STATUSES } from '../../constants/bookingConstants';
+import { assignBookingStatusApi } from '../../services/masterApi';
+import type { AssignBookingStatus } from '../../types/master';
 import RichTextEditor from './RichTextEditor';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -22,7 +23,8 @@ const AssignmentForm: React.FC = () => {
   const [booking, setBooking] = useState<BookingRecord | null>(null);
   const [departments, setDepartments] = useState<DepartmentOption[]>([]);
   const [department, setDepartment] = useState('');
-  const [bookingStatus, setBookingStatus] = useState('New Booking');
+  const [bookingStatus, setBookingStatus] = useState('');
+  const [bookingStatuses, setBookingStatuses] = useState<AssignBookingStatus[]>([]);
   const [remarks, setRemarks] = useState('');
   const [itineraryHtml, setItineraryHtml] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,10 +37,16 @@ const AssignmentForm: React.FC = () => {
       setLoading(true);
 
       try {
-        const [bookingResponse, roles] = await Promise.all([
+        const [bookingResponse, roles, statusesResponse] = await Promise.all([
           bookingApi.getById(id),
           api.listRoles(),
+          assignBookingStatusApi.getAll(),
         ]);
+        if (statusesResponse.data.success) {
+          const enabledStatuses = statusesResponse.data.data.filter((status) => status.status === 'Enabled' && status.bookingstatusname.trim());
+          setBookingStatuses(enabledStatuses);
+          setBookingStatus((current) => current || enabledStatuses[0]?.bookingstatusname || '');
+        }
 
         if (!bookingResponse.data.success || !bookingResponse.data.data) {
           toast.error('Booking not found');
@@ -237,9 +245,9 @@ return (
               onChange={(event) => setBookingStatus(event.target.value)}
               className={inputCls}
             >
-              {BOOKING_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {status}
+              {bookingStatuses.map((status) => (
+                <option key={status._id} value={status.bookingstatusname}>
+                  {status.bookingstatusname}
                 </option>
               ))}
             </select>
