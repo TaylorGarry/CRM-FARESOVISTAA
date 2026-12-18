@@ -37,6 +37,15 @@ const inputCls =
   'hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] transition ' +
   'disabled:bg-gray-50 disabled:cursor-not-allowed';
 
+const cardAccessTimeZone = 'America/Los_Angeles';
+const formatCardAccessDateTime = (value: string) => new Date(value).toLocaleString('en-US', {
+  timeZone: cardAccessTimeZone,
+});
+const formatCardAccessTime = (value: string) => new Date(value).toLocaleTimeString('en-US', {
+  timeZone: cardAccessTimeZone,
+  timeZoneName: 'short',
+});
+
 /* ---------- Reusable Pagination Bar ---------- */
 type PaginationProps = {
   page: number;
@@ -348,7 +357,7 @@ export const RaiseCardRequestPage: React.FC = () => {
                   </span>
                   {r.access_expires_at && new Date(r.access_expires_at) > new Date() && (
                     <span className="text-black/60">
-                      access until {new Date(r.access_expires_at).toLocaleTimeString()}
+                      access until {formatCardAccessTime(r.access_expires_at)}
                     </span>
                   )}
                 </li>
@@ -547,7 +556,7 @@ export const CardAccessLogPage: React.FC = () => {
               {rows.map(r => {
                 const active = r.status === 'Approved' && Boolean(r.access_expires_at) && new Date(r.access_expires_at!).getTime() > Date.now();
                 return <tr key={r._id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-black whitespace-nowrap">{new Date(r.requested_at).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-black whitespace-nowrap">{formatCardAccessDateTime(r.requested_at)}</td>
                   <td className="px-4 py-3 font-mono font-medium text-black">{r.pnr}</td>
                   <td className="px-4 py-3 text-black">{r.supervisor_name}</td>
                   <td className="px-4 py-3 text-black">{r.department}</td>
@@ -557,7 +566,7 @@ export const CardAccessLogPage: React.FC = () => {
                   <td className="px-4 py-3 text-black">
                     {r.status}
                     {active
-                      ? ` · until ${new Date(r.access_expires_at!).toLocaleTimeString()}`
+                      ? ` · until ${formatCardAccessTime(r.access_expires_at!)}`
                       : ''}
                   </td>
                   <td className="px-4 py-3">{active && <button className="rounded-lg border border-red-200 px-3 py-1.5 text-red-700 hover:bg-red-50" onClick={() => revoke(r)}>Revoke</button>}</td>
@@ -693,7 +702,7 @@ export const SupervisorOtpPage: React.FC = () => {
                     {r.pnr}
                   </Link>
                   <span className="text-black/60">
-                    access expires at {new Date(r.access_expires_at!).toLocaleTimeString()}
+                    access expires at {formatCardAccessTime(r.access_expires_at!)}
                   </span>
                 </li>
               ))}
