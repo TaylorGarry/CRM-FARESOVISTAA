@@ -378,7 +378,7 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
           </div>
           <div>
             <label className={labelCls}>Remarks</label>
-            <textarea value={form.remarks} readOnly={readOnly || isCustomerView} disabled={readOnly || isCustomerView} onChange={(event) => setField('remarks', event.target.value)} rows={3} className={textareaClass} />
+            <textarea value={form.remarks} onChange={(event) => setField('remarks', event.target.value)} rows={3} className={textareaClass} />
           </div>
         </div>
       </Section>
