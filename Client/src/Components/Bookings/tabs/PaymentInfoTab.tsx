@@ -4,7 +4,6 @@ import { bookingApi, type BookingRecord } from '../../../services/bookingApi';
 import { cardTypeApi } from '../../../services/masterApi';
 import { type CardType } from '../../../types/master';
 import MaskedInput from '../../../utils/MaskedInput';
-import { EXPIRY_MONTHS, EXPIRY_YEARS } from '../../../constants/bookingConstants';
 
 interface Props {
   booking: BookingRecord;
@@ -425,7 +424,7 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, canViewSa
                     className={inputCls}
                   >
                     <option value="">Select Expiry Year</option>
-                    {EXPIRY_YEARS.map((y) => (
+                    {Array.from({ length: 31 }, (_, index) => String(new Date().getFullYear() + index)).map((y) => (
                       <option key={y} value={y}>{y}</option>
                     ))}
                   </select>
@@ -439,7 +438,7 @@ const PaymentInfoTab: React.FC<Props> = ({ booking, readOnly, isAdmin, canViewSa
                     className={inputCls}
                   >
                     <option value="">Select Expiry Month</option>
-                    {EXPIRY_MONTHS.map((m) => (
+                    {Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0')).map((m) => (
                       <option key={m} value={m}>{m}</option>
                     ))}
                   </select>

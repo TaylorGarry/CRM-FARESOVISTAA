@@ -6,7 +6,6 @@ import {
   type BookingPax,
 } from '../../../services/bookingApi';
 import DateInput from '../../../utils/DateInput';
-import { PAX_TYPES, GENDERS } from '../../../constants/bookingConstants';
 
 interface Props {
   booking: BookingRecord;
@@ -151,7 +150,7 @@ const inputCls =
                     disabled={readOnly}
                     className={inputCls}
                   >
-                    {PAX_TYPES.map((t) => (
+                    {(['Adult', 'Child', 'Infant'] as const).map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
@@ -163,7 +162,7 @@ const inputCls =
                     disabled={readOnly}
                     className={inputCls}
                   >
-                    {GENDERS.map((g) => (
+                    {(['Male', 'Female', 'Other'] as const).map((g) => (
                       <option key={g} value={g}>{g}</option>
                     ))}
                   </select>
@@ -307,7 +306,7 @@ const inputCls =
                   disabled={readOnly}
                   className={inputCls}
                 >
-                  {PAX_TYPES.map((t) => (
+                  {(['Adult', 'Child', 'Infant'] as const).map((t) => (
                     <option key={t} value={t}>{t}</option>
                   ))}
                 </select>
@@ -320,7 +319,7 @@ const inputCls =
                   disabled={readOnly}
                   className={inputCls}
                 >
-                  {GENDERS.map((g) => (
+                  {(['Male', 'Female', 'Other'] as const).map((g) => (
                     <option key={g} value={g}>{g}</option>
                   ))}
                 </select>

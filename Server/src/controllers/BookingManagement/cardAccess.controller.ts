@@ -108,9 +108,14 @@ export const requestCardAccess = async (req: Request, res: Response) => {
 
 export const listCardAccessRequests = async (req: Request, res: Response) => {
   if (!admin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(String(req.query.limit || '25'), 10) || 25));
   await CardAccessRequest.updateMany({ status: 'Approved', access_expires_at: { $lte: new Date() } }, { $set: { status: 'Expired' } });
-  const requests = await CardAccessRequest.find().sort({ requested_at: -1 }).limit(500).lean();
-  return res.json({ success: true, data: requests });
+  const [requests, total] = await Promise.all([
+    CardAccessRequest.find().sort({ requested_at: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    CardAccessRequest.countDocuments(),
+  ]);
+  return res.json({ success: true, data: requests, total, page, limit, totalPages: Math.ceil(total / limit) });
 };
 
 export const revokeCardAccess = async (req: Request, res: Response) => {
