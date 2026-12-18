@@ -309,6 +309,9 @@ export const bookingApi = {
 
   getById: (id: string) => api.get<ItemResponse>(`/bookings/${id}`),
 
+  validateCard: (cardNumber: string) => api.post<CardValidationResponse>('/bookings/validate-card', { cardNumber }),
+  validatePublicCcaCard: (token: string, cardNumber: string) => api.post<CardValidationResponse>(`/cca/public/${token}/validate-card`, { cardNumber }),
+
   create: (data: BookingPayload) => api.post<ItemResponse>('/bookings', data),
 
   update: (id: string, data: BookingPayload) =>
@@ -417,6 +420,12 @@ export interface CustomerPaymentData {
   returnUrl: string;
 }
 
+export interface CardValidationResponse {
+  success: boolean;
+  message?: string;
+  data: { valid: boolean; message?: string; network?: string; bank?: string; cardType?: string };
+}
+
 export interface BookingEmailRecord {
   _id: string;
   booking_id: string;
@@ -427,4 +436,3 @@ export interface BookingEmailRecord {
   sent_by: string;
   sent_at: string;
 }
-

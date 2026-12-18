@@ -108,6 +108,9 @@ const BookingForm: React.FC = () => {
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [cardValidation, setCardValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid' | 'error'; message?: string; network?: string; bank?: string; cardType?: string }>({ status: 'idle' });
+  const [cardLookupRequested, setCardLookupRequested] = useState(false);
+  const [cardNumberEdited, setCardNumberEdited] = useState(false);
 
   const contactDetailsMasked = isEdit && !canViewBookingContacts;
   const maskEmailValue = (value: string) => {
@@ -285,6 +288,24 @@ const BookingForm: React.FC = () => {
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const customerFillsPayment = form.payment_entry_option === 'CUSTOMER_FILL';
+  useEffect(() => {
+    if (!cardLookupRequested || !form.card_number.trim() || customerFillsPayment) return;
+    let active = true;
+    setCardValidation({ status: 'checking' });
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await bookingApi.validateCard(form.card_number);
+        if (!active) return;
+        const result = response.data.data;
+        setCardValidation(result.valid
+          ? { status: 'valid', network: result.network, bank: result.bank, cardType: result.cardType }
+          : { status: 'invalid', message: result.message || 'Card number could not be verified.' });
+      } catch (error: any) {
+        if (active) setCardValidation({ status: 'error', message: error?.response?.data?.message || 'Card verification is temporarily unavailable. Please try again.' });
+      }
+    }, 450);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [form.card_number, cardLookupRequested, customerFillsPayment]);
   const updatePaymentEntryOption = (value: FormState['payment_entry_option']) => setForm((prev) => ({
     ...prev,
     payment_entry_option: value,
@@ -311,6 +332,11 @@ const BookingForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (cardNumberEdited && form.card_number.replace(/\D/g, '') && cardValidation.status !== 'valid' && !customerFillsPayment) {
+      setCardLookupRequested(true);
+      toast.error(cardValidation.status === 'checking' ? 'Please wait for card verification to finish.' : 'Verify the card number before saving the booking.');
+      return;
+    }
     const missingFields: string[] = [];
     if (!form.pnr.trim()) missingFields.push('PNR');
     if (!form.customer_name.trim()) missingFields.push('Customer Name');
@@ -426,6 +452,17 @@ const labelCls = 'block text-[12px] sm:text-[13px] font-medium text-black mb-1.5
 
 return (
   <div className="p-4 sm:p-6 pb-24 sm:pb-6">
+    {cardValidation.status === 'checking' && (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="booking-card-check-title">
+        <div className="flex w-full max-w-sm items-center gap-4 rounded-xl bg-white p-5 shadow-xl">
+          <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-t-[rgb(97,118,101)]" aria-hidden="true" />
+          <div>
+            <p id="booking-card-check-title" className="text-sm font-semibold text-black">Checking card details</p>
+            <p className="mt-1 text-xs text-gray-600">Please wait while we verify the card.</p>
+          </div>
+        </div>
+      </div>
+    )}
     {/* ---------- Page header ---------- */}
     <div className="rounded-lg bg-white border border-gray-200 p-4 sm:p-6 mb-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -962,22 +999,28 @@ return (
           </p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div>
+          <div onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCardLookupRequested(true);
+          }}>
   <label className={labelCls}>Card Number</label>
   <MaskedInput
     className={inputCls}
     value={form.card_number}
     onChange={(v) => {
-      // Strip everything except digits, cap at 16, then re-group in 4s
-      const digits = v.replace(/\D/g, '').slice(0, 16);
+      const digits = v.replace(/\D/g, '').slice(0, 19);
       const grouped = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
       update('card_number', grouped);
+      setCardNumberEdited(true);
+      setCardValidation({ status: 'idle' });
+      setCardLookupRequested(false);
     }}
     placeholder="1234 5678 9012 3456"
     digitsOnly
     maxLength={19}
     disabled={customerFillsPayment}
   />
+  {(cardValidation.status === 'invalid' || cardValidation.status === 'error') && <p className="mt-1 text-xs text-red-600" role="alert">{cardValidation.message}</p>}
+  {cardValidation.status === 'valid' && <p className="mt-1 text-xs text-green-700" role="status">{[cardValidation.network, cardValidation.bank, cardValidation.cardType].filter(Boolean).join(' · ')}</p>}
 </div>
           <div>
             <label className={labelCls}>Card Holder Name</label>
@@ -1157,4 +1200,3 @@ return (
 };
 
 export default BookingForm;
-

@@ -1,31 +1,8 @@
-// import { Router } from 'express';
-// import {
-//   createBooking,
-//   getBookings,
-//   getBookingById,
-//   updateBooking,
-//   updateBookingStatus,
-//   deleteBooking,
-// } from "../../controllers/BookingManagement/bookings.controller";
-
-// const router = Router();
-
-// router.post('/', createBooking);
-// router.get('/', getBookings);
-// router.get('/:id', getBookingById);
-// router.put('/:id', updateBooking);
-// router.patch('/:id/status', updateBookingStatus);
-// router.delete('/:id', deleteBooking);
-
-// export default router;
-
-
-
-
 import { Router } from 'express';
 import { authMiddleware } from '../../middleware/auth.middleware';
 import { listCardAccessOptions, listCardAccessRequests, listMyCardAccessRequests, listRequestableCardRecords, requestCardAccess, revokeCardAccess, verifyCardAccessOtp } from '../../controllers/BookingManagement/cardAccess.controller';
 import { sendBookingEmail, listBookingEmails } from '../../controllers/BookingManagement/bookingEmail.controller';
+import { validateCard } from '../../controllers/BookingManagement/cardValidation.controller';
 import {
   // existing
   createBooking,
@@ -88,6 +65,7 @@ router.get('/dashboard-data', authMiddleware, getDashboardData);
 /* List + create                                                       */
 /* ------------------------------------------------------------------ */
 
+router.post('/validate-card', authMiddleware, validateCard);
 router.post('/', createBooking);
 router.get('/export', authMiddleware, downloadBookings);
 router.get('/', getBookings);
