@@ -70,8 +70,8 @@ const safeCcaItineraryHtml = (value: unknown): string => String(value || '')
 
 const buildCcaAuthorizationEmail = (booking: any, link: string): string => {
   const passengers = (booking.pax || []).map((passenger: any) => `<li><strong>Full Name:</strong> ${escapeEmailHtml([passenger.first_name, passenger.middle_name, passenger.last_name].filter(Boolean).join(' '))}<br><strong>Date of Birth:</strong> ${escapeEmailHtml(passenger.dob || 'Not provided')}<br><strong>Gender:</strong> ${escapeEmailHtml(passenger.gender || 'Not provided')}</li>`).join('');
-  const itinerary = String(booking.itinerary_html || '').trim()
-    ? safeCcaItineraryHtml(booking.itinerary_html)
+const itinerary = String(booking.booking_creation_itinerary_html || '').trim()
+    ? safeCcaItineraryHtml(booking.booking_creation_itinerary_html)
     : `<p>${escapeEmailHtml(booking.from || 'Not provided')} to ${escapeEmailHtml(booking.destination || 'Not provided')}<br>Departure: ${escapeEmailHtml(booking.departure_date || 'Not provided')}<br>Return: ${escapeEmailHtml(booking.return_date || 'Not applicable')}</p>`;
   const currency = escapeEmailHtml(booking.currency || '');
   const rawFare = Number(booking.total_amount);
