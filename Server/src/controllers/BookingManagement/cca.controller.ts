@@ -59,6 +59,65 @@ const signedDocumentUrl = (document: { url: string; public_id?: string; resource
 };
 const finalText = 'Thanks for spending your valuable time and using Consolidator Desk. For using the website, you are authorized to agree with the aforementioned ‘Terms of Use’. If you are reluctant or don’t agree with any of the conditions.';
 
+const escapeEmailHtml = (value: unknown): string => String(value ?? '')
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const safeCcaItineraryHtml = (value: unknown): string => String(value || '')
+  .replace(/<\s*(script|iframe|object|embed|form)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+  .replace(/\s+on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+  .replace(/(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '$1="#"');
+
+const buildCcaAuthorizationEmail = (booking: any, link: string): string => {
+  const passengers = (booking.pax || []).map((passenger: any) => `<li><strong>Full Name:</strong> ${escapeEmailHtml([passenger.first_name, passenger.middle_name, passenger.last_name].filter(Boolean).join(' '))}<br><strong>Date of Birth:</strong> ${escapeEmailHtml(passenger.dob || 'Not provided')}<br><strong>Gender:</strong> ${escapeEmailHtml(passenger.gender || 'Not provided')}</li>`).join('');
+  const itinerary = String(booking.booking_creation_itinerary_html || '').trim()
+    ? safeCcaItineraryHtml(booking.booking_creation_itinerary_html)
+    : `<p>${escapeEmailHtml(booking.from || 'Not provided')} to ${escapeEmailHtml(booking.destination || 'Not provided')}<br>Departure: ${escapeEmailHtml(booking.departure_date || 'Not provided')}<br>Return: ${escapeEmailHtml(booking.return_date || 'Not applicable')}</p>`;
+  const currency = escapeEmailHtml(booking.currency || '');
+  const rawFare = Number(booking.total_amount);
+  const fare = Number.isFinite(rawFare) ? rawFare.toFixed(2) : escapeEmailHtml(booking.total_amount || '');
+  const amount = `${currency} ${fare}`.trim();
+  const cardType = escapeEmailHtml(booking.card_type || 'card');
+  const cardDigits = String(booking.card_number || '').replace(/\D/g, '');
+  const lastFour = escapeEmailHtml(cardDigits.slice(-4) || 'Not provided');
+  const merchant = escapeEmailHtml(booking.merchant || 'merchant');
+  const agent = escapeEmailHtml(booking.add_by || 'Reservation Desk');
+
+  return `<div style="font-family:Arial,sans-serif;line-height:1.55;color:#222">
+    <p>Dear ${escapeEmailHtml(booking.customer_name || 'Customer')},</p>
+    <p>As per your request, we are proceeding with the preparation of new air/package/car/hotel reservation/ change in existing reservation/ cancellation with credit/refund on existing reservation.</p>
+    <p>Before we proceed with processing, kindly review all the details mentioned below carefully. Please reply to this email with your explicit confirmation and authorization to proceed.</p>
+    <h3>1. Traveler's Details</h3><ol>${passengers || '<li>Traveler details not provided.</li>'}</ol>
+    <h3>2. Flight Details</h3>${itinerary}
+    <h3>3. Ticket Conditions &amp; Baggage Allowance</h3><ol>
+    <li><strong>Changes:</strong> Permitted subject to applicable fee and fare differences may apply / Non-Changeable</li>
+    <li><strong>Cancellation:</strong> Non-Refundable. Cancellation permitted for credit only.</li>
+    <li><strong>Personal Item:</strong> 1 per passenger / Not Included.</li>
+    <li><strong>Carry-on Baggage:</strong> 1 free carry-on per passenger / Not Included.</li>
+    <li><strong>Checked Baggage:</strong> 2 checked bags per passenger / Not Included.</li></ol>
+    <h3>4. Payment Details</h3><ul><li><strong>Total Authorized Amount:</strong> ${amount} (inclusive of all applicable taxes).</li>
+    <li><strong>Payment Method:</strong> ${cardType}</li><li><strong>Card Ending In:</strong> ${lastFour}</li>
+    <li><strong>Billing Descriptor:</strong> AirlineTicket / AirFare</li></ul>
+    <p>The above amount may be processed as a single transaction or multiple transactions. However, the combined amount charged will not exceed the total authorized amount of ${amount}.</p>
+    <h3>5. Important Terms &amp; Conditions</h3><ol>
+    <li>All flight details, including passenger names, travel dates, routing and timings, must be reviewed carefully before confirming.</li>
+    <li>Date of birth and gender must match the traveler's government-issued identification document and applicable TSA Secure Flight requirements.</li>
+    <li>All fares and reservations are subject to availability and are not guaranteed until tickets are issued.</li>
+    <li>Date, routing and permitted name corrections/changes will be governed by the airline's fare rules and applicable policies. Additional penalties, fare differences and service fees may apply where applicable.</li>
+    <li>Cancellation and refund eligibility will be determined by the applicable airline fare rules. Non-refundable fares may not qualify for a refund to the original payment method.</li>
+    <li>In case of a no-show, refunds or credits, if any, will be subject to the airline's applicable policy.</li>
+    <li>Eligible refunds will be processed to the original method of payment, subject to the applicable airline and payment-processing procedures.</li></ol>
+    <h3>6. Customer Authorization &amp; Confirmation</h3><p>By replying to this email with the confirmation statement below, you acknowledge and confirm that:</p><ul>
+    <li>You have reviewed and verified all passenger and flight details.</li><li>You understand and accept the applicable ticket conditions, baggage allowance and cancellation/change policies.</li>
+    <li>You agree to the total booking amount of ${amount}.</li><li>You expressly authorize ${merchant} to charge your ${cardType} card ending in ${lastFour} for the above amount, in accordance with the payment arrangement disclosed in this email.</li>
+    <li>You authorize us to proceed with the reservation and ticket issuance.</li></ul>
+    <p><strong>Please reply with the authorization to process the transaction:</strong></p>
+    <blockquote>"I have reviewed and verified all the reservation details, accept the applicable terms and conditions, and expressly authorize the charge of ${amount} to my ${cardType} card ending in ${lastFour} for this booking. I authorize you to proceed with my reservation and ticket issuance."</blockquote>
+    <p>Should you have any questions or require clarification, please contact our customer service team at 1-888-481-3980.</p>
+    <p>Regards,<br>${agent}<br>Reservation Desk</p>
+    <p>To complete the Credit Card Authorization Form, use this link: <a href="${escapeEmailHtml(link)}">Complete the CCA form</a>.</p></div>`;
+};
+
 const isAdminRequest = (req: Request) => {
   const user = (req as any).user;
   return Boolean(user?.isAdmin || user?.user_role?.trim().toLowerCase() === 'admin');
@@ -351,7 +410,7 @@ export const sendCca = async (req: Request, res: Response) => {
     );
     const baseUrl = process.env.CLIENT_URL || 'http://localhost:5173';
     const link = `${baseUrl}/cca/${token}`;
-    const sent = await sendEmail({ to: recipientEmail, subject: 'Credit Card Authorization Form', html: `<p>Please complete your Credit Card Authorization Form for booking <strong>${booking.pnr}</strong>.</p><p><a href="${link}">Complete the Credit Card Authorization Form</a></p>` });
+    const sent = await sendEmail({ to: recipientEmail, subject: 'Booking Details and Authorization Request', html: buildCcaAuthorizationEmail(booking, link) });
     if (!sent) return res.status(502).json({ success: false, message: 'CCA was created but the email could not be sent' });
     const isAdmin = isAdminRequest(req);
     return res.json({ success: true, message: 'CCA link sent', data: responseData(booking, cca, isAdmin, isAdmin, canViewContacts, false, isAdmin) });

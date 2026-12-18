@@ -45,6 +45,8 @@ import {
   // history
   getBookingHistory,
   getBookingWorkLog,
+  getBookingMetrics,
+  getDashboardData,
   getBookingAssignments,
   createBookingAssignment,
   listBookingAssignments,
@@ -79,6 +81,8 @@ router.get('/my-lock', getMyLock);
 router.post('/assignments', authMiddleware, createBookingAssignment);
 router.get('/assignments', authMiddleware, listBookingAssignments);
 router.get('/working-log', authMiddleware, getBookingWorkLog);
+router.get('/metrics', authMiddleware, getBookingMetrics);
+router.get('/dashboard-data', authMiddleware, getDashboardData);
 
 /* ------------------------------------------------------------------ */
 /* List + create                                                       */

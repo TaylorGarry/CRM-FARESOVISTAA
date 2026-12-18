@@ -37,6 +37,124 @@ const inputCls =
   'hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-[rgb(97,118,101)]/30 focus:border-[rgb(97,118,101)] transition ' +
   'disabled:bg-gray-50 disabled:cursor-not-allowed';
 
+const cardAccessTimeZone = 'America/Los_Angeles';
+const formatCardAccessDateTime = (value: string) => new Date(value).toLocaleString('en-US', {
+  timeZone: cardAccessTimeZone,
+});
+const formatCardAccessTime = (value: string) => new Date(value).toLocaleTimeString('en-US', {
+  timeZone: cardAccessTimeZone,
+  timeZoneName: 'short',
+});
+
+/* ---------- Reusable Pagination Bar ---------- */
+type PaginationProps = {
+  page: number;
+  pageCount: number;
+  total: number;
+  limit: number;
+  setPage: (p: number) => void;
+  setLimit?: (l: number) => void;
+};
+
+const PaginationBar: React.FC<PaginationProps> = ({ page, pageCount, total, limit, setPage, setLimit }) => {
+  if (total <= 0) return null;
+
+  return (
+    <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-5 py-3.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 shadow-sm">
+      {/* Left: Showing X to Y of Z records */}
+      <span className="font-medium">
+        Showing{' '}
+        <span className="font-semibold">
+          {total === 0 ? 0 : (page - 1) * limit + 1}
+        </span>{' '}
+        to{' '}
+        <span className="font-semibold">
+          {Math.min(page * limit, total)}
+        </span>{' '}
+        of <span className="font-semibold">{total}</span> records
+      </span>
+
+      {/* Right: Controls */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Previous Button */}
+        <button
+          type="button"
+          disabled={page === 1}
+          onClick={() => setPage(Math.max(1, page - 1))}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-500 font-medium
+                     hover:border-gray-300 hover:bg-gray-50 transition
+                     disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-white"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+          </svg>
+          Previous
+        </button>
+
+        {/* Page Numbers */}
+        <div className="flex items-center gap-1.5">
+          {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                if (p !== page) setPage(p);
+              }}
+              className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition ${
+                p === page
+                  ? 'bg-[#4b6358] text-white shadow-sm'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+
+        {/* Next Button */}
+        <button
+          type="button"
+          disabled={page === pageCount || pageCount === 0}
+          onClick={() => setPage(Math.min(pageCount, page + 1))}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-gray-200 rounded-lg bg-white text-gray-500 font-medium
+                     hover:border-gray-300 hover:bg-gray-50 transition
+                     disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:bg-white"
+        >
+          Next
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+
+        {/* Rows Per Page Select */}
+        {setLimit && (
+          <div className="flex items-center gap-2 ml-2">
+            <label htmlFor="rowsPerPage" className="font-medium text-gray-900">
+              Rows:
+            </label>
+            <select
+              id="rowsPerPage"
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                setPage(1);
+              }}
+              className="px-3 py-2 pr-8 border border-gray-300 rounded-lg bg-white text-gray-900 font-medium
+                         focus:outline-none focus:border-[#4b6358] cursor-pointer"
+            >
+              {[10, 25, 50, 100].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 /* ====================================================================== */
 
 export const RaiseCardRequestPage: React.FC = () => {
@@ -50,6 +168,10 @@ export const RaiseCardRequestPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
   const [activeRequests, setActiveRequests] = useState<AccessRequest[]>([]);
+
+  // Pagination state for Saved card records (client-side)
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const refresh = async () => {
     const [bookingRes, optionRes, roles] = await Promise.all([
@@ -87,6 +209,9 @@ export const RaiseCardRequestPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Reset to page 1 when search or limit changes
+  useEffect(() => { setPage(1); }, [search, limit]);
+
   const submit = async () => {
     if (!selected || !department || !targetUser || !reason.trim()) return toast.error('Complete all request fields');
     setBusy(true);
@@ -98,7 +223,9 @@ export const RaiseCardRequestPage: React.FC = () => {
     finally { setBusy(false); }
   };
 
-  const visible = bookings;
+  const total = bookings.length;
+  const pageCount = Math.max(1, Math.ceil(total / limit));
+  const visible = bookings.slice((page - 1) * limit, page * limit);
   const departmentUsers = users.filter(u => u.department === department);
 
   return (
@@ -187,6 +314,16 @@ export const RaiseCardRequestPage: React.FC = () => {
         </div>
       </div>
 
+      {/* ---------- Pagination for Saved card records ---------- */}
+      <PaginationBar
+        page={page}
+        pageCount={pageCount}
+        total={total}
+        limit={limit}
+        setPage={setPage}
+        setLimit={setLimit}
+      />
+
       {/* ---------- Your active requests ---------- */}
       {activeRequests.length > 0 && (
         <div className="bg-white rounded-lg border border-gray-200">
@@ -220,7 +357,7 @@ export const RaiseCardRequestPage: React.FC = () => {
                   </span>
                   {r.access_expires_at && new Date(r.access_expires_at) > new Date() && (
                     <span className="text-black/60">
-                      access until {new Date(r.access_expires_at).toLocaleTimeString()}
+                      access until {formatCardAccessTime(r.access_expires_at)}
                     </span>
                   )}
                 </li>
@@ -336,20 +473,41 @@ export const RaiseCardRequestPage: React.FC = () => {
 
 export const CardAccessLogPage: React.FC = () => {
   const [rows, setRows] = useState<AccessRequest[]>([]);
-  const load = async () => { const response = await apiService.get('/bookings/card-access/requests'); setRows(response.data.data); };
-  useEffect(() => { load().catch(() => toast.error('Could not load access log')); }, []);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10); // Rows per page state
+  const [total, setTotal] = useState(0);
+
+  const load = async (nextPage = page, nextLimit = limit) => {
+    const response = await apiService.get('/bookings/card-access/requests', {
+      params: { page: nextPage, limit: nextLimit },
+    });
+    setRows(response.data.data);
+    setTotal(response.data.total || 0);
+  };
+
   useEffect(() => {
-    const timer = window.setInterval(() => load().catch(() => undefined), 15000);
+    load(1, limit).catch(() => toast.error('Could not load access log'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limit]);
+
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => load(page, limit).catch(() => undefined),
+      15000
+    );
     return () => window.clearInterval(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, limit]);
 
   const revoke = async (request: AccessRequest) => {
     try {
       await apiService.patch(`/bookings/card-access/requests/${request._id}/revoke`);
       toast.success(`Access revoked for ${request.pnr}`);
-      await load();
+      await load(page, limit);
     } catch (error: any) { toast.error(error?.response?.data?.message || 'Could not revoke access'); }
   };
+
+  const pageCount = Math.max(1, Math.ceil(total / limit));
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
@@ -372,7 +530,7 @@ export const CardAccessLogPage: React.FC = () => {
 
           <button
             className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium rounded-lg bg-white border border-gray-200 text-black hover:bg-gray-50 active:scale-[0.98] transition"
-            onClick={() => load()}
+            onClick={() => load(page, limit)}
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -398,7 +556,7 @@ export const CardAccessLogPage: React.FC = () => {
               {rows.map(r => {
                 const active = r.status === 'Approved' && Boolean(r.access_expires_at) && new Date(r.access_expires_at!).getTime() > Date.now();
                 return <tr key={r._id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-black whitespace-nowrap">{new Date(r.requested_at).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-black whitespace-nowrap">{formatCardAccessDateTime(r.requested_at)}</td>
                   <td className="px-4 py-3 font-mono font-medium text-black">{r.pnr}</td>
                   <td className="px-4 py-3 text-black">{r.supervisor_name}</td>
                   <td className="px-4 py-3 text-black">{r.department}</td>
@@ -408,7 +566,7 @@ export const CardAccessLogPage: React.FC = () => {
                   <td className="px-4 py-3 text-black">
                     {r.status}
                     {active
-                      ? ` · until ${new Date(r.access_expires_at!).toLocaleTimeString()}`
+                      ? ` · until ${formatCardAccessTime(r.access_expires_at!)}`
                       : ''}
                   </td>
                   <td className="px-4 py-3">{active && <button className="rounded-lg border border-red-200 px-3 py-1.5 text-red-700 hover:bg-red-50" onClick={() => revoke(r)}>Revoke</button>}</td>
@@ -421,6 +579,16 @@ export const CardAccessLogPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* ---------- Pagination for Log table ---------- */}
+      <PaginationBar
+        page={page}
+        pageCount={pageCount}
+        total={total}
+        limit={limit}
+        setPage={(p) => { setPage(p); load(p, limit); }}
+        setLimit={setLimit}
+      />
     </div>
   );
 };
@@ -534,7 +702,7 @@ export const SupervisorOtpPage: React.FC = () => {
                     {r.pnr}
                   </Link>
                   <span className="text-black/60">
-                    access expires at {new Date(r.access_expires_at!).toLocaleTimeString()}
+                    access expires at {formatCardAccessTime(r.access_expires_at!)}
                   </span>
                 </li>
               ))}

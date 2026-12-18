@@ -32,7 +32,7 @@ export interface BookingRecord {
   ticket_cost?: number;
   airline_fee?: number;
   mco?: number;
-  currency: 'USD' | 'CAD';
+  currency: string;
   payment_entry_option?: 'SELF_FILL' | 'CUSTOMER_FILL';
 
   card_number?: string;
@@ -269,6 +269,10 @@ export interface BookingWorkLogResponse {
   success: boolean;
   department: string;
   count: number;
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
   data: BookingWorkLogEntry[];
 }
 
@@ -277,7 +281,9 @@ export interface BookingWorkLogResponse {
 /* ------------------------------------------------------------------ */
 
 export const bookingApi = {
-  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string }) =>
+  getMetrics: (period: 'day' | 'month' | 'year', date: string) =>
+    api.get<{ success: boolean; period: string; date: string; count: number; totalAmount: number; mco: number }>('/bookings/metrics', { params: { period, date } }),
+  sendEmail: (id: string, payload: { to: string; template_id: string; cancellation_charge?: string; free_flow_text?: Record<string, string> }) =>
     api.post<{ success: boolean; data: BookingEmailRecord }>(`/bookings/${id}/emails`, payload),
 
   getEmails: (id: string) => api.get<{ success: boolean; data: BookingEmailRecord[] }>(`/bookings/${id}/emails`),
@@ -299,7 +305,7 @@ export const bookingApi = {
     params: { start, end },
     responseType: 'blob',
   }),
-  getBookingWorkLog: () => api.get<BookingWorkLogResponse>('/bookings/working-log'),
+  getBookingWorkLog: (params?: { page?: number; limit?: number }) => api.get<BookingWorkLogResponse>('/bookings/working-log', { params }),
 
   getById: (id: string) => api.get<ItemResponse>(`/bookings/${id}`),
 

@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, useEffect } from 'react';
 
 interface MasterFormProps {
   title: string;
@@ -13,6 +13,10 @@ interface MasterFormProps {
 export const MasterForm: React.FC<MasterFormProps> = ({
   title, children, onSubmit, onCancel, submitLabel = 'Save', isSubmitting = false, isEdit = false,
 }) => {
+  useEffect(() => {
+    if (isEdit) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [isEdit]);
+
   return (
   <div className="bg-white rounded-lg border border-gray-200 mb-5">
     {/* Solid accent bar */}

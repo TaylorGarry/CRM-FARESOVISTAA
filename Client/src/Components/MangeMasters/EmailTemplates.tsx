@@ -231,6 +231,7 @@ export const EmailTemplates: React.FC = () => {
   };
 
   const handleEdit = (r: EmailTemplate) => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     setEditingId(r._id);
     setFormData({
       tamplate_name: r.tamplate_name,
@@ -481,18 +482,6 @@ return (
                 value={formData.email_body}
                 onChange={(html) => setFormData({ ...formData, email_body: html })}
               />
-              <div className="mt-2 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <p className="text-[11px] uppercase tracking-wider font-medium text-black mb-1.5">
-                  Available Variables
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 text-[11px] text-black">
-                  {['[AGENCY_ADDRESS]', '[AGENCY_EMAIL]', '[AGENCY_PHONE]', '[PAX]', '[PNR]', '[STATUS]', '[ITINERARY]'].map((v) => (
-                    <code key={v} className="px-1.5 py-0.5 rounded bg-white border border-gray-200 text-black font-mono">
-                      {v}
-                    </code>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Row 3: Template Type | Status */}
