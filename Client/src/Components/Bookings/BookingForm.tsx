@@ -1200,4 +1200,3 @@ return (
 };
 
 export default BookingForm;
-

@@ -436,4 +436,3 @@ export interface BookingEmailRecord {
   sent_by: string;
   sent_at: string;
 }
-
