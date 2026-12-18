@@ -51,6 +51,8 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
   const [form, setForm] = useState({ contact_no: '', billing_address: '', remarks: '' });
   // CHANGED: card fields state for CUSTOMER_FILL
   const [card, setCard] = useState({ card_number: '', card_holder_name: '', cvv: '', expiration: '', billing_address: '' });
+  const [cardValidation, setCardValidation] = useState<{ status: 'idle' | 'checking' | 'valid' | 'invalid' | 'error'; message?: string; network?: string; bank?: string; cardType?: string }>({ status: 'idle' });
+  const [cardLookupRequested, setCardLookupRequested] = useState(false);
   const [documents, setDocuments] = useState<File[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -113,6 +115,25 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
 
   const setField = (key: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [key]: value }));
   const setCardField = (key: keyof typeof card, value: string) => setCard((previous) => ({ ...previous, [key]: value }));
+
+  useEffect(() => {
+    if (!cardLookupRequested || data?.booking.payment_entry_option !== 'CUSTOMER_FILL' || !card.card_number.trim() || !token) return;
+    let active = true;
+    setCardValidation({ status: 'checking' });
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await bookingApi.validatePublicCcaCard(token, card.card_number);
+        if (!active) return;
+        const result = response.data.data;
+        setCardValidation(result.valid
+          ? { status: 'valid', network: result.network, bank: result.bank, cardType: result.cardType }
+          : { status: 'invalid', message: result.message || 'Card number could not be verified.' });
+      } catch (error: any) {
+        if (active) setCardValidation({ status: 'error', message: error?.response?.data?.message || 'Card verification is temporarily unavailable. Please try again.' });
+      }
+    }, 450);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [card.card_number, cardLookupRequested, data?.booking.payment_entry_option, token]);
 
   const startDrawing = (event: React.PointerEvent<HTMLCanvasElement>) => { drawing.current = true; event.currentTarget.setPointerCapture(event.pointerId); draw(event); };
   const draw = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -185,6 +206,11 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
     if (!token) { setSubmitError('This secure CCA link is missing or invalid.'); return; }
     if (!data) { setSubmitError('CCA data is still loading. Please try again.'); return; }
     if (!canvasRef.current) { setSubmitError('Signature pad is unavailable. Please reload the form.'); return; }
+    if (isCustomerFill && cardValidation.status !== 'valid') {
+      setCardLookupRequested(true);
+      setSubmitError(cardValidation.status === 'checking' ? 'Please wait for card verification to finish.' : 'Verify the card number before submitting the CCA.');
+      return;
+    }
     const missingFields = [
       !pnr.trim() && 'PNR',
       (!Number.isFinite(Number(amount)) || Number(amount) <= 0) && 'Amount',
@@ -275,6 +301,17 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
 
   return (
     <div id="cca-print-area" className="max-w-5xl mx-auto p-4 sm:p-6 space-y-5 font-normal tracking-normal">
+      {isCustomerFill && cardValidation.status === 'checking' && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="cca-card-check-title">
+          <div className="flex w-full max-w-sm items-center gap-4 rounded-xl bg-white p-5 shadow-xl">
+            <span className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-t-[rgb(97,118,101)]" aria-hidden="true" />
+            <div>
+              <p id="cca-card-check-title" className="text-sm font-semibold text-black">Checking card details</p>
+              <p className="mt-1 text-xs text-gray-600">Please wait while we verify the card.</p>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ---------- Page header ---------- */}
       <div className="rounded-lg bg-white border border-gray-200 p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -394,15 +431,21 @@ const CcaPage: React.FC<{ publicMode?: boolean }> = ({ publicMode = false }) => 
                 readOnly={!isCustomerFill || readOnly}
                 onChange={(e) => {
                   let v = e.target.value.replace(/\D/g, '');
+                  v = v.slice(0, 19);
                   v = v.replace(/(.{4})/g, '$1 ').trim();
                   setCardField('card_number', v);
+                  setCardValidation({ status: 'idle' });
+                  setCardLookupRequested(false);
                 }}
+                onBlur={() => setCardLookupRequested(true)}
                 placeholder={isCustomerFill ? '4242 4242 4242 4242' : ''}
                 className={`${fieldClass} font-mono`}
-                maxLength={19}
+                maxLength={23}
                 inputMode="numeric"
                 autoComplete="cc-number"
               />
+              {isCustomerFill && (cardValidation.status === 'invalid' || cardValidation.status === 'error') && <p className="mt-1 text-xs text-red-600" role="alert">{cardValidation.message}</p>}
+              {isCustomerFill && cardValidation.status === 'valid' && <p className="mt-1 text-xs text-green-700" role="status">{[cardValidation.network, cardValidation.bank, cardValidation.cardType].filter(Boolean).join(' · ')}</p>}
             </div>
             <div>
               <label className={labelCls}>Card Holder Name</label>
