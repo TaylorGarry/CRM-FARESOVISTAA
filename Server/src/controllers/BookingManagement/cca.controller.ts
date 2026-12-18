@@ -9,6 +9,7 @@ import { RolePermission } from '../../models/Auth/RolePermission.model';
 import { User } from '../../models/Auth/User.model';
 import cloudinary from '../../config/cloudinary';
 import { sendEmail } from '../../services/email.service';
+import { validateCardNumber } from '../../services/cardValidation.service';
 
 const FORM_TEXT = {
   billing: 'As per our agreement, we will be processing, There will be a total charge of $ Tickets are NonRefundable / Non-Transferable, Name changes are not permitted, date and routing changes will be subject to Airline Penalty and Fare Difference if applicable . Fares are not guaranteed until ticketed, for any modification or changes please contact our Travel Consultant on our toll-free number 888-406-2871 Ext No  ( Consolidator Desk )',
@@ -560,6 +561,22 @@ export const submitPublicCca = async (req: Request, res: Response) => {
 
     return res.json({ success: true, message: 'CCA sent successfully' });
   } catch { return res.status(500).json({ success: false, message: 'Failed to submit CCA' }); }
+};
+
+export const validatePublicCcaCard = async (req: Request, res: Response) => {
+  try {
+    const result = await loadPublicCca(String(req.params.token));
+    if (!result) return res.status(404).json({ success: false, message: 'This CCA link is invalid or expired' });
+    if (result.cca.status === 'DONE') return res.status(409).json({ success: false, message: 'This CCA has already been submitted' });
+    if ((result.booking as any).payment_entry_option !== 'CUSTOMER_FILL') {
+      return res.status(403).json({ success: false, message: 'Card entry is not enabled for this CCA' });
+    }
+    const data = await validateCardNumber(req.body?.cardNumber);
+    return res.json({ success: true, data });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Card verification is temporarily unavailable. Please try again.';
+    return res.status(503).json({ success: false, message });
+  }
 };
 
 // CHANGED: kept as dead code (frontend no longer calls these), pointed back at CRM CustomerLink

@@ -309,6 +309,9 @@ export const bookingApi = {
 
   getById: (id: string) => api.get<ItemResponse>(`/bookings/${id}`),
 
+  validateCard: (cardNumber: string) => api.post<CardValidationResponse>('/bookings/validate-card', { cardNumber }),
+  validatePublicCcaCard: (token: string, cardNumber: string) => api.post<CardValidationResponse>(`/cca/public/${token}/validate-card`, { cardNumber }),
+
   create: (data: BookingPayload) => api.post<ItemResponse>('/bookings', data),
 
   update: (id: string, data: BookingPayload) =>
@@ -415,6 +418,12 @@ export interface CustomerPaymentData {
   status: 'PENDING' | 'DETAILS_SAVED' | 'COMPLETED' | 'EXPIRED';
   expiresAt: string;
   returnUrl: string;
+}
+
+export interface CardValidationResponse {
+  success: boolean;
+  message?: string;
+  data: { valid: boolean; message?: string; network?: string; bank?: string; cardType?: string };
 }
 
 export interface BookingEmailRecord {
